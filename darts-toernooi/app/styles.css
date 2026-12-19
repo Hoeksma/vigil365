@@ -1040,6 +1040,146 @@ body.duel-modus > .kop, body.duel-modus > main, body.duel-modus > .voet { displa
 .actie-naam { margin: 4px 0 0; font-size: clamp(1rem, 2.4vw, 1.6rem); font-weight: 700; animation: omhoog 0.5s ease 0.9s both; }
 .actie-scherm.stil, .actie-scherm.stil * { animation: none !important; opacity: 1 !important; transform: none !important; }
 
+
+/* Scheidsrechter */
+body.scheids-modus > .kop, body.scheids-modus > main, body.scheids-modus > .voet { display: none; }
+.scheids-scherm {
+  max-width: 720px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  padding: max(10px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.scheids-kop { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.scheids-kop strong { font-size: 0.95rem; color: var(--tekst-2); }
+.scheids-kop-knoppen { display: flex; gap: 8px; }
+.scheids-melding { background: var(--kaart); border: 1px solid var(--lijn); border-radius: var(--radius); padding: 16px; }
+.scheids-start { display: grid; gap: 16px; }
+.scheids-code input { width: 100%; font-size: 16px; }
+.scheids-borden { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.scheids-bord-knop {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 16px;
+  text-align: left;
+  border-radius: var(--radius);
+  border: 2px solid var(--lijn);
+  background: var(--kaart);
+  color: var(--tekst);
+  font: inherit;
+  cursor: pointer;
+}
+.scheids-bord-knop b { font-size: 1.4rem; }
+.scheids-bord-knop span { color: var(--tekst-2); }
+.scheids-bord-knop.gekozen, .scheids-bord-knop:hover { border-color: var(--rood); }
+.scheids-andere summary { cursor: pointer; font-weight: 700; color: var(--tekst-2); }
+.scheids-andere div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.scheids-wie { display: grid; gap: 14px; text-align: center; padding-top: 24px; }
+.scheids-wie > p:first-child { font-size: 1.4rem; font-weight: 800; margin: 0; }
+.scheids-wie-knoppen { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.scheids-wie-knop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 12px;
+  border-radius: var(--radius);
+  border: 2px solid var(--kleur);
+  background: color-mix(in srgb, var(--kleur) 18%, var(--kaart));
+  color: var(--tekst);
+  font: inherit;
+  cursor: pointer;
+}
+.scheids-wie-knop b { font-size: 1.2rem; }
+.scheids-wie-knop small { color: var(--tekst-2); }
+.scheids-spelers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.scheids-speler {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 8px;
+  border-radius: var(--radius);
+  border: 2px solid var(--lijn);
+  background: var(--kaart);
+  min-width: 0;
+  transition: border-color 0.2s, background 0.2s;
+}
+.scheids-speler.aan { border-color: var(--kleur); background: color-mix(in srgb, var(--kleur) 20%, var(--kaart)); }
+.scheids-speler.aan .sp-naam::before { content: "▶ "; color: var(--goud); }
+.sp-naam { font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-rest { font-size: clamp(2.6rem, 13vw, 4.4rem); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.sp-legs { color: var(--tekst-2); font-size: 0.85rem; }
+.sp-uitgooi { margin-top: 4px; color: var(--goud); font-weight: 800; font-size: 0.95rem; }
+.scheids-invoer { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; background: var(--bg-2); border: 1px solid var(--lijn); border-radius: var(--radius); padding: 10px 16px; }
+.si-label { color: var(--tekst-2); font-weight: 700; }
+.si-waarde { font-size: 2rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.si-waarde.leeg { color: var(--lijn); }
+.scheids-snel { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.snel {
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: 10px;
+  border: 1px solid var(--lijn);
+  background: var(--kaart);
+  color: var(--tekst);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.snel:hover { border-color: var(--creme); }
+.snel-180 { background: var(--goud); color: #111; border-color: var(--goud); }
+.snel-uit { grid-column: span 2; background: var(--groen); border-color: var(--groen); color: #fff; }
+.snel-nul { grid-column: span 2; color: #ffb4b6; }
+.scheids-toetsen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.toets {
+  min-height: 54px;
+  border-radius: 12px;
+  border: 1px solid var(--lijn);
+  background: var(--kaart-2);
+  color: var(--tekst);
+  font: inherit;
+  font-size: 1.6rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.toets:active { transform: scale(0.97); }
+.toets-ok { background: var(--rood); border-color: var(--rood); color: #fff; }
+.toets-ok:disabled { opacity: 0.4; }
+.toets-wis { color: var(--tekst-2); }
+.scheids-onder { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.scheids-geschiedenis { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.scheids-geschiedenis li { display: flex; gap: 6px; background: var(--kaart); border: 1px solid var(--lijn); border-radius: 999px; padding: 4px 10px; font-size: 0.85rem; color: var(--tekst-2); }
+.scheids-geschiedenis li b { color: var(--tekst); }
+.scheids-geschiedenis li:first-child { border-color: var(--creme); }
+.scheids-klaar { display: grid; justify-items: center; gap: 12px; text-align: center; padding-top: 32px; }
+.scheids-klaar .beker { font-size: 4rem; }
+.scheids-klaar strong { font-size: 2rem; color: var(--goud); }
+.scheids-uitslag { font-size: 1.2rem; font-weight: 700; }
+.live-noot { margin: 0; padding: 10px 14px; color: var(--tekst-2); font-size: 0.85rem; border-top: 1px solid var(--lijn); }
+.live-rij.gefloten { grid-template-areas: "av naam legs"; }
+
+/* Duelscherm: resterende score */
+.duel-rest-blok { display: flex; flex-direction: column; align-items: center; margin-top: 4px; }
+.duel-rest {
+  font-size: clamp(2.2rem, 5vw, 5rem);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  border: 2px solid var(--lijn);
+  border-radius: 16px;
+  padding: 4px 18px;
+}
+.duel-kant.aan-beurt .duel-rest { border-color: var(--goud); box-shadow: 0 0 30px rgba(232, 185, 49, 0.35); }
+.duel-kant.aan-beurt .duel-naam::before { content: "▶ "; color: var(--goud); }
+.duel-rest.gewijzigd { animation: score-pop 0.6s cubic-bezier(0.2, 0.8, 0.3, 1.5); }
+.duel-uitgooi { margin-top: 6px; color: var(--goud); font-weight: 800; font-size: clamp(0.9rem, 1.6vw, 1.4rem); letter-spacing: 0.02em; }
+
 @media (max-width: 760px) {
   .duel-borden { grid-template-columns: 1fr; }
   .duel-voet { grid-template-columns: 1fr; }

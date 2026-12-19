@@ -9,14 +9,21 @@ Website voor het jaarlijkse dartstoernooi van de vriendengroep, gemaakt voor
   geschatte tijden. Daarna halve finales en finale (of alleen een finale).
   Filter op een speler om alleen diens wedstrijden te zien.
 - **Duelscherm voor de beamer** (`/#duel`): per bord groot wie er nu tegen wie gooit, wie straks
-  aan de beurt is en de stand. Ververst elke 10 seconden; zodra de beheerder een uitslag invoert,
+  aan de beurt is en de stand. Ververst elke 3 seconden; zodra de beheerder een uitslag invoert,
   verschijnt op dat bord het volgende duel met een grote "VS"-intro. Tijdens een wedstrijd staat de
   live legstand tussen de spelers; onderin staan de records van de avond en een **QR-code** naar de site. Met de VS-knop in het
   speelschema start je die intro ook zelf.
 - **Stand** van de poule, live bijgewerkt (de pagina ververst elke 30 seconden).
 - **Voorspellen per wedstrijd**: tik op wie er volgens jou wint, tot de wedstrijd begint.
   Elke goede voorspelling is een punt; er is een ranglijst van de beste voorspellers.
-- **Beheer** (op de telefoon bij het bord):
+- **Scheidsrechter** (`/#scheidsrechter`, op een telefoon bij het bord): kies je bord, tik wie
+  begint en voer per beurt de score in (snelknoppen, cijfertoetsen of het toetsenbord van een laptop).
+  De site rekent 501 met dubbel uit, herkent bust, telt legs, noteert 180's en finishes vanzelf en
+  geeft een uitgooi-tip. Het duelscherm toont live de resterende score van beide spelers. Bij de
+  winnende leg wordt de uitslag automatisch opgeslagen; een verkeerde beurt draai je terug met
+  *Vorige beurt terug* (ook nadat de wedstrijd klaar is). Iedereen met de **scheidsrechterscode** kan fluiten,
+  zonder account.
+- **Beheer** (op de telefoon bij het bord, als er geen scheidsrechter is):
   - live legstand bijhouden met **+1 leg**; bij de winnende leg wordt de uitslag opgeslagen
   - **180's** en **finishes** noteren (met ongedaan maken); die verschijnen in de stand en als
     grote animatie op het duelscherm (180, en finishes van 100 of meer)
@@ -80,6 +87,7 @@ Pas `app/data/toernooi.json` aan:
    | `STORAGE_CONNECTION_STRING` | De connection string uit stap 1 (verplicht) |
    | `STEMMEN_SLUIT_OP` | Bijv. `2026-12-30T19:00:00+01:00`, de server weigert daarna stemmen |
    | `STEMCODE` | Optioneel: een code die je in de groepsapp deelt; zonder code kan niemand stemmen |
+   | `SCHEIDSRECHTERCODE` | Optioneel: code waarmee scheidsrechters zonder account de score bijhouden; zonder code kan alleen de beheerder fluiten |
    | `STEMMEN_ANONIEM` | `true` als niet zichtbaar mag zijn wie op wie stemde (standaard zichtbaar) |
 
 4. **Beheerder toevoegen**: Static Web App → *Role management* → *Invite*.
@@ -100,8 +108,10 @@ Zonder `STORAGE_CONNECTION_STRING` worden gegevens in het geheugen bewaard. API-
 ## Op de avond zelf
 
 1. Zet een laptop met de beamer op `/#duel` en klik op *Volledig scherm*.
-2. De beheerder houdt bij elk bord op de telefoon de legs bij in het blok **Beheer** bovenaan de site
-   (eerst inloggen via de link onderaan). 180 of finish? Even op de knop tikken.
+2. Bij elk bord opent iemand op de telefoon `/#scheidsrechter` (link onderaan de site), vult de
+   scheidsrechterscode in en kiest het bord. Per wedstrijd: tik wie begint en voer elke beurt in.
+   Na de laatste leg staat vanzelf de volgende wedstrijd van dat bord klaar.
+   Liever alleen legs tellen? Dan kan de beheerder dat in het blok **Beheer** bovenaan de site.
 3. Iedereen scant de QR-code om te stemmen, te voorspellen en mee te kijken.
 
 Doe vooraf een proefronde en wis daarna alles met *Uitslagen en statistieken wissen*.
@@ -111,7 +121,10 @@ Doe vooraf een proefronde en wis daarna alles met *Uitslagen en statistieken wis
 - Stemmen gaat op naam, zonder account. Iemand kan dus onder een andere naam stemmen;
   gebruik `STEMCODE` als je dat lastiger wilt maken. Opnieuw stemmen met dezelfde naam
   vervangt de vorige stem.
-- Uitslagen invoeren kan alleen met de rol `beheerder`; dat wordt zowel door Static Web Apps
+- Wie de scheidsrechterscode kent, kan scores invoeren. Deel hem alleen met de scheidsrechters.
+  Voeren twee telefoons tegelijk op hetzelfde bord in, dan weigert de server de tweede beurt en
+  laadt die telefoon de actuele stand opnieuw.
+- Uitslagen invoeren buiten het scheidsrechtersscherm kan alleen met de rol `beheerder`; dat wordt zowel door Static Web Apps
   als door de API zelf gecontroleerd.
 - Is de API onbereikbaar, dan bewaart de site stemmen en voorspellingen alleen in de browser en meldt dat.
 - Voorspellingen zijn altijd op naam zichtbaar (voor de ranglijst), ook als `STEMMEN_ANONIEM` aan staat.

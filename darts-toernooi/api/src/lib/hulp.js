@@ -117,7 +117,14 @@ async function stand(ed) {
   }
   const liveUit = {};
   for (const l of live) {
-    liveUit[l.rowKey] = { spelerA: l.spelerA, spelerB: l.spelerB, legsA: l.legsA, legsB: l.legsB, bijgewerkt: l.bijgewerkt };
+    liveUit[l.rowKey] = {
+      spelerA: l.spelerA,
+      spelerB: l.spelerB,
+      legsA: l.legsA,
+      legsB: l.legsB,
+      bijgewerkt: l.bijgewerkt,
+      ...(l.beurten ? { beurten: leesJsonVeld(l.beurten, []), starter: l.starter, doel: l.doel } : {}),
+    };
   }
 
   return {
@@ -125,6 +132,7 @@ async function stand(ed) {
     opslag: opslag.soort(),
     stemmenSluitOp: process.env.STEMMEN_SLUIT_OP || null,
     stemcodeNodig: Boolean(process.env.STEMCODE),
+    scheidscodeNodig: Boolean(process.env.SCHEIDSRECHTERCODE),
     tellingen,
     aantalStemmen: stemmen.length,
     stemmen: anoniem
