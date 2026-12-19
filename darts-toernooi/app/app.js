@@ -259,7 +259,7 @@ async function api(pad, opties) {
   });
   let data = null;
   try { data = await res.json(); } catch { /* geen JSON */ }
-  if (!res.ok) {
+  if (!res.ok || data === null) {
     const err = new Error(data?.fout || `Fout ${res.status}`);
     err.status = res.status;
     err.vanApi = Boolean(data?.fout);
