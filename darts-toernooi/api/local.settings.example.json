@@ -1,0 +1,11 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "",
+    "STORAGE_CONNECTION_STRING": "UseDevelopmentStorage=true",
+    "STEMCODE": "",
+    "STEMMEN_SLUIT_OP": "2026-12-30T19:00:00+01:00",
+    "STEMMEN_ANONIEM": "false"
+  }
+}

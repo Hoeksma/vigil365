@@ -1,0 +1,22 @@
+{
+  "routes": [
+    { "route": "/api/beheer/*", "allowedRoles": ["beheerder"] },
+    { "route": "/beheer", "redirect": "/.auth/login/aad?post_login_redirect_uri=/#schema", "statusCode": 302 },
+    { "route": "/data/*", "headers": { "Cache-Control": "no-cache" } }
+  ],
+  "responseOverrides": {
+    "404": { "rewrite": "/index.html" }
+  },
+  "globalHeaders": {
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
+  },
+  "mimeTypes": {
+    "json": "application/json"
+  },
+  "platform": {
+    "apiRuntime": "node:20"
+  }
+}

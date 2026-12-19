@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oudejaars Dartstoernooi</title>
+  <meta name="description" content="Het jaarlijkse dartstoernooi van de vriendengroep: speelschema, stand en stemmen op de winnaar.">
+  <meta name="theme-color" content="#111315">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="kop">
+    <div class="kop-binnen">
+      <a class="merk" href="#top" aria-label="Naar boven">
+        <img src="favicon.svg" alt="" width="36" height="36">
+        <span id="merk-naam">Dartstoernooi</span>
+      </a>
+      <nav class="menu" aria-label="Hoofdmenu">
+        <a href="#stemmen">Stemmen</a>
+        <a href="#schema">Speelschema</a>
+        <a href="#stand">Stand</a>
+        <a href="#spelers">Spelers</a>
+      </nav>
+      <div id="account" class="account"></div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="held">
+      <div class="held-binnen">
+        <p class="label" id="held-editie">Editie</p>
+        <h1 id="held-titel">Oudejaars Dartstoernooi</h1>
+        <p class="held-tekst" id="held-tekst">Eén keer per jaar, aan het eind van het jaar, gooien we met z'n allen om de titel.</p>
+        <div id="kampioen" class="kampioen" hidden></div>
+        <div id="aftellen" class="aftellen" aria-live="polite"></div>
+        <dl class="feiten" id="feiten"></dl>
+        <div class="held-knoppen">
+          <a class="knop knop-primair" href="#stemmen">Stem op de winnaar</a>
+          <a class="knop" href="#schema">Bekijk het speelschema</a>
+        </div>
+      </div>
+    </section>
+
+    <div id="melding" class="melding" role="status" hidden></div>
+
+    <section id="stemmen" class="blok">
+      <div class="blok-kop">
+        <h2>Wie wordt de kampioen?</h2>
+        <p id="stem-uitleg" class="sub">Vul je naam in en tik op de speler die volgens jou wint. Je kunt je stem aanpassen tot het stemmen sluit.</p>
+      </div>
+      <form id="stem-form" class="stem-form" autocomplete="off">
+        <label>
+          <span>Jouw naam</span>
+          <input id="kiezer" name="kiezer" type="text" maxlength="40" list="namen" required placeholder="Bijv. Speler 3">
+        </label>
+        <label id="code-veld" hidden>
+          <span>Stemcode</span>
+          <input id="stemcode" name="stemcode" type="password" maxlength="60" placeholder="Code van de organisatie">
+        </label>
+        <datalist id="namen"></datalist>
+      </form>
+      <div id="stem-lijst" class="stem-lijst" role="list"></div>
+      <details id="wie-stemde" class="wie-stemde" hidden>
+        <summary>Wie stemde op wie?</summary>
+        <ul id="wie-lijst"></ul>
+      </details>
+    </section>
+
+    <section id="schema" class="blok">
+      <div class="blok-kop">
+        <h2>Speelschema</h2>
+        <p class="sub" id="schema-uitleg">Iedereen speelt één keer tegen iedereen. Daarna volgt de knock-out.</p>
+      </div>
+      <div class="filter">
+        <label>
+          <span>Toon wedstrijden van</span>
+          <select id="filter-speler">
+            <option value="">Alle spelers</option>
+          </select>
+        </label>
+        <p id="beheer-hint" class="beheer-hint" hidden>Je bent beheerder: vul na elke wedstrijd de legs in en klik op Opslaan.</p>
+      </div>
+      <div id="schema-lijst" class="schema-lijst"></div>
+    </section>
+
+    <section id="stand" class="blok">
+      <div class="blok-kop">
+        <h2>Stand poule</h2>
+        <p class="sub">2 punten per gewonnen wedstrijd. Bij gelijke punten telt het legsaldo, dan het aantal gewonnen legs, dan de onderlinge wedstrijd.</p>
+      </div>
+      <div class="tabel-wrap">
+        <table class="tabel">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col" class="links">Speler</th>
+              <th scope="col" title="Gespeeld">G</th>
+              <th scope="col" title="Gewonnen">W</th>
+              <th scope="col" title="Verloren">V</th>
+              <th scope="col" title="Legs voor - tegen">Legs</th>
+              <th scope="col" title="Legsaldo">+/-</th>
+              <th scope="col" title="Punten">Pnt</th>
+            </tr>
+          </thead>
+          <tbody id="stand-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="spelers" class="blok">
+      <div class="blok-kop">
+        <h2>De spelers</h2>
+      </div>
+      <div id="spelers-lijst" class="spelers-lijst"></div>
+      <div id="erelijst-blok" hidden>
+        <h3>Erelijst</h3>
+        <ol id="erelijst" class="erelijst"></ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="voet">
+    <p>Gemaakt voor onze jaarlijkse dartsavond. <a href="/beheer" id="beheer-link">Inloggen als beheerder</a></p>
+  </footer>
+</body>
+</html>

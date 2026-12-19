@@ -1,0 +1,723 @@
+'use strict';
+
+/*
+ * Dartstoernooi – frontend.
+ * Het speelschema wordt berekend uit data/toernooi.json (round robin + knock-out).
+ * Stemmen en uitslagen komen uit de API (/api/stand). Werkt de API niet
+ * (bijv. lokaal zonder Functions), dan worden stemmen alleen in deze browser bewaard.
+ */
+
+const VERVERS_MS = 30000;
+const LS_KIEZER = 'darts.kiezer';
+const LS_DEMO = 'darts.demo.';
+
+const state = {
+  config: null,
+  stand: { tellingen: {}, stemmen: [], uitslagen: {}, aantalStemmen: 0 },
+  apiOk: true,
+  beheerder: false,
+  gebruiker: null,
+  filter: '',
+  bezig: false,
+};
+
+/* ---------- Hulpjes ---------- */
+
+function h(tag, attrs, ...kinderen) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kind of kinderen.flat()) {
+    if (kind === null || kind === undefined || kind === false) continue;
+    el.append(kind instanceof Node ? kind : document.createTextNode(String(kind)));
+  }
+  return el;
+}
+
+const $ = (sel) => document.querySelector(sel);
+
+function slug(s) {
+  return String(s)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'x';
+}
+
+function toast(tekst, isFout = false) {
+  const t = h('div', { class: 'toast' + (isFout ? ' fout' : ''), role: 'status' }, tekst);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+// Tijden altijd in de tijdzone van het toernooi tonen, ongeacht waar de bezoeker is.
+let tijdFmt;
+let datumFmt;
+function maakFormats(tijdzone) {
+  const tz = tijdzone || 'Europe/Amsterdam';
+  tijdFmt = new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit', timeZone: tz });
+  datumFmt = new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: tz });
+}
+
+function kleur(naam) {
+  let x = 0;
+  for (const c of naam) x = (x * 31 + c.charCodeAt(0)) >>> 0;
+  const kleuren = ['#e3292e', '#1b8a4c', '#2563eb', '#b45309', '#7c3aed', '#0f766e', '#be185d', '#4d7c0f'];
+  return kleuren[x % kleuren.length];
+}
+
+function initialen(naam) {
+  return naam.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+}
+
+function bijnaam(naam) {
+  return state.config.spelers.find((s) => s.naam === naam)?.bijnaam || '';
+}
+
+/* ---------- Schema ---------- */
+
+// Round robin volgens de cirkelmethode. Bij een oneven aantal heeft elke ronde één speler rust.
+function roundRobin(namen) {
+  const lijst = [...namen];
+  if (lijst.length % 2) lijst.push(null);
+  const n = lijst.length;
+  const rondes = [];
+  let arr = lijst.slice();
+  for (let r = 0; r < n - 1; r++) {
+    const paren = [];
+    let rust = null;
+    for (let i = 0; i < n / 2; i++) {
+      const a = arr[i];
+      const b = arr[n - 1 - i];
+      if (a === null || b === null) {
+        rust = a ?? b;
+        continue;
+      }
+      // Wissel thuis/uit af zodat speler 1 niet altijd links staat.
+      paren.push(i === 0 && r % 2 ? [b, a] : [a, b]);
+    }
+    rondes.push({ nummer: r + 1, paren, rust });
+    arr = [arr[0], arr[n - 1], ...arr.slice(1, n - 1)];
+  }
+  return rondes;
+}
+
+function pouleId(a, b) {
+  return 'P~' + [slug(a), slug(b)].sort().join('~');
+}
+
+// Zet de wedstrijden in tijdsloten over de borden. Een speler staat nooit
+// twee keer in hetzelfde slot. We kijken hooguit één ronde vooruit.
+function planSloten(wedstrijden, borden) {
+  const wachtrij = wedstrijden.slice();
+  let slot = 0;
+  while (wachtrij.length) {
+    const minRonde = Math.min(...wachtrij.map((w) => w.ronde));
+    const bezet = new Set();
+    let bord = 0;
+    for (let i = 0; i < wachtrij.length && bord < borden; ) {
+      const w = wachtrij[i];
+      if (w.ronde <= minRonde + 1 && !bezet.has(w.a) && !bezet.has(w.b)) {
+        w.slot = slot;
+        w.bord = ++bord;
+        bezet.add(w.a);
+        bezet.add(w.b);
+        wachtrij.splice(i, 1);
+      } else {
+        i++;
+      }
+    }
+    slot++;
+  }
+  return slot;
+}
+
+function bouwSchema() {
+  const c = state.config;
+  const namen = c.spelers.map((s) => s.naam);
+  const rondes = roundRobin(namen);
+  const start = new Date(c.start);
+  const minuten = Number(c.minutenPerWedstrijd) || 20;
+  const borden = Math.max(1, Number(c.borden) || 1);
+
+  const poule = [];
+  for (const r of rondes) {
+    for (const [a, b] of r.paren) {
+      poule.push({ id: pouleId(a, b), soort: 'poule', ronde: r.nummer, a, b, doel: c.legsOmTeWinnen });
+    }
+  }
+  const aantalSloten = planSloten(poule, borden);
+  for (const w of poule) w.tijd = new Date(start.getTime() + w.slot * minuten * 60000);
+
+  // Knock-out
+  const ko = [];
+  const kSize = [2, 4].includes(Number(c.knockout)) && namen.length >= Number(c.knockout) ? Number(c.knockout) : 0;
+  if (kSize) {
+    const koStart = start.getTime() + (aantalSloten * minuten + (Number(c.pauzeVoorKnockoutMinuten) || 0)) * 60000;
+    const doel = c.legsOmTeWinnenKnockout || c.legsOmTeWinnen;
+    if (kSize === 4) {
+      ko.push({ id: 'HF1', soort: 'ko', titel: 'Halve finale 1', bronA: 'P1', bronB: 'P4', doel });
+      ko.push({ id: 'HF2', soort: 'ko', titel: 'Halve finale 2', bronA: 'P2', bronB: 'P3', doel });
+      ko.push({ id: 'F', soort: 'ko', titel: 'Finale', bronA: 'W:HF1', bronB: 'W:HF2', doel });
+      const halveSloten = borden >= 2 ? 1 : 2;
+      ko[0].tijd = new Date(koStart);
+      ko[0].bord = 1;
+      ko[1].tijd = new Date(koStart + (halveSloten - 1) * minuten * 60000);
+      ko[1].bord = borden >= 2 ? 2 : 1;
+      ko[2].tijd = new Date(koStart + halveSloten * minuten * 60000);
+      ko[2].bord = 1;
+    } else {
+      ko.push({ id: 'F', soort: 'ko', titel: 'Finale', bronA: 'P1', bronB: 'P2', doel, tijd: new Date(koStart), bord: 1 });
+    }
+  }
+  return { rondes, poule, ko, kSize };
+}
+
+/* ---------- Uitslagen en stand ---------- */
+
+// Geeft { legs: {naam: n}, winnaar, verliezer } als de opgeslagen uitslag bij deze spelers hoort.
+function uitslag(id, a, b) {
+  const u = state.stand.uitslagen[id];
+  if (!u || !a || !b) return null;
+  const set = new Set([u.spelerA, u.spelerB]);
+  if (!set.has(a) || !set.has(b)) return null;
+  const legs = { [u.spelerA]: u.legsA, [u.spelerB]: u.legsB };
+  const winnaar = u.legsA > u.legsB ? u.spelerA : u.spelerB;
+  return { legs, winnaar, verliezer: winnaar === a ? b : a };
+}
+
+function berekenStand(schema) {
+  const rij = new Map(state.config.spelers.map((s) => [s.naam, { naam: s.naam, g: 0, w: 0, v: 0, lv: 0, lt: 0, pnt: 0 }]));
+  const onderling = new Map();
+  for (const w of schema.poule) {
+    const u = uitslag(w.id, w.a, w.b);
+    if (!u) continue;
+    for (const [mij, ander] of [[w.a, w.b], [w.b, w.a]]) {
+      const r = rij.get(mij);
+      r.g++;
+      r.lv += u.legs[mij];
+      r.lt += u.legs[ander];
+      if (u.winnaar === mij) { r.w++; r.pnt += 2; } else r.v++;
+    }
+    onderling.set(w.a + '|' + w.b, u.winnaar);
+    onderling.set(w.b + '|' + w.a, u.winnaar);
+  }
+  const lijst = [...rij.values()];
+  lijst.sort((x, y) =>
+    y.pnt - x.pnt ||
+    (y.lv - y.lt) - (x.lv - x.lt) ||
+    y.lv - x.lv ||
+    (onderling.get(x.naam + '|' + y.naam) === x.naam ? -1 : onderling.get(x.naam + '|' + y.naam) === y.naam ? 1 : 0) ||
+    x.naam.localeCompare(y.naam, 'nl')
+  );
+  const klaar = schema.poule.length > 0 && schema.poule.every((w) => uitslag(w.id, w.a, w.b));
+  return { lijst, klaar };
+}
+
+// Vult de spelers van de knock-out in zodra die bekend zijn.
+function vulKnockout(schema, stand) {
+  const op = (bron) => {
+    if (bron.startsWith('P')) return stand.klaar ? stand.lijst[Number(bron.slice(1)) - 1]?.naam || null : null;
+    if (bron.startsWith('W:')) {
+      const w = schema.ko.find((k) => k.id === bron.slice(2));
+      return w ? uitslag(w.id, w.a, w.b)?.winnaar || null : null;
+    }
+    return null;
+  };
+  for (const w of schema.ko) {
+    w.a = op(w.bronA);
+    w.b = op(w.bronB);
+  }
+}
+
+function bronLabel(bron) {
+  if (bron.startsWith('P')) return `Nr. ${bron.slice(1)} poule`;
+  if (bron.startsWith('W:')) return `Winnaar ${bron.slice(2) === 'HF1' ? 'halve finale 1' : 'halve finale 2'}`;
+  return '?';
+}
+
+function kampioen(schema, stand) {
+  if (schema.kSize) {
+    const f = schema.ko.find((k) => k.id === 'F');
+    return f ? uitslag(f.id, f.a, f.b)?.winnaar || null : null;
+  }
+  return stand.klaar ? stand.lijst[0]?.naam || null : null;
+}
+
+/* ---------- API ---------- */
+
+async function api(pad, opties) {
+  const res = await fetch(pad, {
+    ...opties,
+    headers: { 'Content-Type': 'application/json', ...(opties?.headers || {}) },
+  });
+  let data = null;
+  try { data = await res.json(); } catch { /* geen JSON */ }
+  if (!res.ok) {
+    const err = new Error(data?.fout || `Fout ${res.status}`);
+    err.status = res.status;
+    err.vanApi = Boolean(data?.fout);
+    throw err;
+  }
+  return data;
+}
+
+function demoStand() {
+  const raw = localStorage.getItem(LS_DEMO + state.config.editie);
+  const stemmen = raw ? JSON.parse(raw) : [];
+  const tellingen = {};
+  for (const s of stemmen) tellingen[s.speler] = (tellingen[s.speler] || 0) + 1;
+  return { tellingen, stemmen, uitslagen: {}, aantalStemmen: stemmen.length, opslag: 'browser' };
+}
+
+async function laadStand() {
+  try {
+    state.stand = await api(`/api/stand?editie=${encodeURIComponent(state.config.editie)}`);
+    state.apiOk = true;
+  } catch (err) {
+    if (err.vanApi) {
+      toast(err.message, true);
+      return;
+    }
+    state.apiOk = false;
+    state.stand = demoStand();
+  }
+  renderAlles();
+}
+
+async function laadGebruiker() {
+  try {
+    const res = await fetch('/.auth/me');
+    if (!res.ok) return;
+    const data = await res.json();
+    const g = data?.clientPrincipal;
+    if (!g) return;
+    state.gebruiker = g;
+    state.beheerder = Array.isArray(g.userRoles) && g.userRoles.includes('beheerder');
+  } catch {
+    /* lokaal zonder SWA: geen login */
+  }
+}
+
+/* ---------- Render ---------- */
+
+function stemmenGesloten() {
+  const grens = state.stand.stemmenSluitOp || state.config.stemmenSluitOp || state.config.start;
+  return grens ? Date.now() >= Date.parse(grens) : false;
+}
+
+function renderKop(schema, stand) {
+  const c = state.config;
+  document.title = `${c.naam} ${c.editie}`;
+  $('#merk-naam').textContent = c.naam;
+  $('#held-titel').textContent = c.naam;
+  $('#held-editie').textContent = `Editie ${c.editie}`;
+  $('#held-tekst').textContent = c.omschrijving ||
+    "Eén keer per jaar, aan het eind van het jaar, gooien we met z'n allen om de titel. Wie gaat er dit jaar met de beker naar huis?";
+
+  const start = new Date(c.start);
+  const feiten = $('#feiten');
+  feiten.replaceChildren(
+    ...[
+      ['Datum', datumFmt.format(start)],
+      ['Aanvang', tijdFmt.format(start) + ' uur'],
+      ['Locatie', c.locatie || 'Nog te bepalen'],
+      ['Spelers', `${c.spelers.length} deelnemers · ${schema.poule.length + schema.ko.length} wedstrijden`],
+      ['Format', c.format || `Best of ${c.legsOmTeWinnen * 2 - 1} legs`],
+    ].map(([dt, dd]) => h('div', null, h('dt', null, dt), h('dd', null, dd)))
+  );
+
+  const winnaar = kampioen(schema, stand);
+  const blok = $('#kampioen');
+  if (winnaar) {
+    const goed = (state.stand.stemmen || []).filter((s) => s.speler === winnaar).map((s) => s.kiezer);
+    blok.replaceChildren(
+      h('span', { class: 'beker', 'aria-hidden': 'true' }, '🏆'),
+      h('div', null,
+        h('strong', null, `${winnaar} is kampioen ${c.editie}!`),
+        h('p', null, goed.length
+          ? `Goed voorspeld door: ${goed.join(', ')}.`
+          : (state.stand.aantalStemmen ? 'Niemand had dit voorspeld!' : 'Gefeliciteerd!'))
+      )
+    );
+    blok.hidden = false;
+  } else {
+    blok.hidden = true;
+  }
+}
+
+function renderAftellen() {
+  const el = $('#aftellen');
+  const start = Date.parse(state.config.start);
+  const nu = Date.now();
+  const schema = state.schema;
+  if (schema && kampioen(schema, state.berekend)) {
+    el.replaceChildren();
+    return;
+  }
+  if (nu >= start) {
+    const einde = start + 12 * 3600000;
+    el.replaceChildren(nu < einde ? h('span', { class: 'live' }, 'Het toernooi is bezig') : '');
+    return;
+  }
+  let s = Math.floor((start - nu) / 1000);
+  const d = Math.floor(s / 86400); s -= d * 86400;
+  const u = Math.floor(s / 3600); s -= u * 3600;
+  const m = Math.floor(s / 60); s -= m * 60;
+  const eenheid = (getal, label) => h('div', { class: 'eenheid' }, h('span', { class: 'getal' }, String(getal).padStart(2, '0')), h('span', null, label));
+  el.replaceChildren(eenheid(d, 'dagen'), eenheid(u, 'uur'), eenheid(m, 'min'), eenheid(s, 'sec'));
+}
+
+function renderMelding() {
+  const m = $('#melding');
+  if (!state.apiOk) {
+    m.textContent = 'De server is niet bereikbaar. Stemmen worden nu alleen in deze browser bewaard en uitslagen zijn niet zichtbaar.';
+    m.hidden = false;
+  } else if (state.stand.opslag === 'geheugen' && state.beheerder) {
+    m.textContent = 'Let op: er is geen opslag ingesteld (STORAGE_CONNECTION_STRING). Stemmen en uitslagen gaan verloren bij een herstart van de API.';
+    m.hidden = false;
+  } else {
+    m.hidden = true;
+  }
+}
+
+function renderStemmen(schema, stand) {
+  const c = state.config;
+  const gesloten = stemmenGesloten();
+  const winnaar = kampioen(schema, stand);
+  const tellingen = state.stand.tellingen || {};
+  const totaal = Object.values(tellingen).reduce((a, b) => a + b, 0);
+  const max = Math.max(0, ...Object.values(tellingen));
+  const kiezer = $('#kiezer').value.trim();
+  const mijnStem = (state.stand.stemmen || []).find((s) => s.kiezer.toLowerCase() === kiezer.toLowerCase())?.speler;
+
+  $('#stem-uitleg').textContent = gesloten
+    ? `Het stemmen is gesloten. ${totaal} ${totaal === 1 ? 'stem' : 'stemmen'} uitgebracht.`
+    : 'Vul je naam in en tik op de speler die volgens jou wint. Je kunt je stem aanpassen tot het stemmen sluit.';
+  $('#stem-form').hidden = gesloten;
+  $('#code-veld').hidden = !state.stand.stemcodeNodig;
+
+  const spelers = [...c.spelers].sort((a, b) => (tellingen[b.naam] || 0) - (tellingen[a.naam] || 0) || a.naam.localeCompare(b.naam, 'nl'));
+  $('#stem-lijst').replaceChildren(
+    ...spelers.map((s) => {
+      const n = tellingen[s.naam] || 0;
+      const pct = totaal ? Math.round((n / totaal) * 100) : 0;
+      const klassen = ['stem-kaart'];
+      if (mijnStem === s.naam) klassen.push('gekozen');
+      if (n > 0 && n === max) klassen.push('leider');
+      return h('button', {
+        type: 'button',
+        role: 'listitem',
+        class: klassen.join(' '),
+        disabled: gesloten || state.bezig,
+        'aria-label': `Stem op ${s.naam}, nu ${n} ${n === 1 ? 'stem' : 'stemmen'}`,
+        onclick: () => stem(s.naam),
+      },
+        h('span', { class: 'stem-naam' }, (winnaar === s.naam ? '🏆 ' : '') + s.naam),
+        h('span', { class: 'stem-bijnaam' }, s.bijnaam ? `"${s.bijnaam}"` : '\u00a0'),
+        h('div', { class: 'balk' }, h('i', { style: { width: pct + '%' } })),
+        h('div', { class: 'stem-cijfers' }, h('span', null, `${n} ${n === 1 ? 'stem' : 'stemmen'}`), h('span', null, pct + '%'))
+      );
+    })
+  );
+
+  const lijst = state.stand.stemmen;
+  const blok = $('#wie-stemde');
+  if (Array.isArray(lijst) && lijst.length) {
+    blok.hidden = false;
+    $('#wie-lijst').replaceChildren(
+      ...[...lijst].sort((a, b) => a.kiezer.localeCompare(b.kiezer, 'nl')).map((s) =>
+        h('li', { class: winnaar && s.speler === winnaar ? 'goed' : '' }, h('strong', null, s.kiezer), ' → ', s.speler)
+      )
+    );
+  } else {
+    blok.hidden = true;
+  }
+}
+
+async function stem(speler) {
+  const veld = $('#kiezer');
+  const kiezer = veld.value.trim();
+  if (!kiezer) {
+    veld.focus();
+    toast('Vul eerst je naam in.', true);
+    return;
+  }
+  localStorage.setItem(LS_KIEZER, kiezer);
+
+  if (!state.apiOk) {
+    const sleutel = LS_DEMO + state.config.editie;
+    const lijst = JSON.parse(localStorage.getItem(sleutel) || '[]').filter((s) => s.kiezer.toLowerCase() !== kiezer.toLowerCase());
+    lijst.push({ kiezer, speler, tijd: new Date().toISOString() });
+    localStorage.setItem(sleutel, JSON.stringify(lijst));
+    state.stand = demoStand();
+    renderAlles();
+    toast(`Stem op ${speler} bewaard (alleen in deze browser).`);
+    return;
+  }
+
+  state.bezig = true;
+  renderAlles();
+  try {
+    state.stand = await api('/api/stem', {
+      method: 'POST',
+      body: JSON.stringify({ editie: state.config.editie, kiezer, speler, code: $('#stemcode').value }),
+    });
+    toast(`Je stem op ${speler} is opgeslagen!`);
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    state.bezig = false;
+    renderAlles();
+  }
+}
+
+function renderWedstrijd(w, { markeer }) {
+  const u = uitslag(w.id, w.a, w.b);
+  const bekend = Boolean(w.a && w.b);
+  const klassen = ['wedstrijd'];
+  if (u) klassen.push('gespeeld');
+  if (markeer) klassen.push('markeer');
+
+  const meta = h('div', { class: 'wedstrijd-meta' },
+    h('span', null, `${w.tijd ? tijdFmt.format(w.tijd) : ''} · Bord ${w.bord}`),
+    u ? h('span', { class: 'status-gespeeld' }, 'Gespeeld') : h('span', null, `First to ${w.doel}`)
+  );
+
+  const kaart = h('article', { class: klassen.join(' ') }, meta);
+  const duel = h('div', { class: 'duel' });
+  const invoer = {};
+
+  for (const [kant, naam, bron] of [['a', w.a, w.bronA], ['b', w.b, w.bronB]]) {
+    let klasse = 'speler';
+    if (!naam) klasse += ' onbekend';
+    else if (u) klasse += u.winnaar === naam ? ' winnaar' : ' verliezer';
+    duel.append(h('span', { class: klasse, title: naam ? bijnaam(naam) : '' }, naam || bronLabel(bron)));
+
+    if (state.beheerder && bekend) {
+      invoer[kant] = h('input', {
+        class: 'score-invoer',
+        type: 'number',
+        min: '0',
+        max: '50',
+        inputmode: 'numeric',
+        'aria-label': `Legs ${naam}`,
+        value: u ? String(u.legs[naam]) : '',
+        oninput: (e) => { e.target.dataset.gewijzigd = '1'; },
+      });
+      duel.append(invoer[kant]);
+    } else {
+      duel.append(h('span', { class: 'score' + (u && u.winnaar === naam ? ' winnaar' : '') }, u ? u.legs[naam] : '–'));
+    }
+  }
+  kaart.append(duel);
+
+  if (state.beheerder && bekend) {
+    kaart.append(
+      h('div', { class: 'wedstrijd-acties' },
+        u ? h('button', { class: 'knop knop-klein', type: 'button', onclick: () => slaUitslagOp(w, null) }, 'Wissen') : null,
+        h('button', {
+          class: 'knop knop-klein knop-primair',
+          type: 'button',
+          onclick: () => slaUitslagOp(w, { legsA: invoer.a.value, legsB: invoer.b.value }),
+        }, 'Opslaan')
+      )
+    );
+  }
+  return kaart;
+}
+
+async function slaUitslagOp(w, legs) {
+  const body = { editie: state.config.editie, wedstrijd: w.id };
+  if (legs === null) {
+    if (!confirm(`Uitslag van ${w.a} – ${w.b} wissen?`)) return;
+    body.verwijderen = true;
+  } else {
+    const a = Number(legs.legsA);
+    const b = Number(legs.legsB);
+    if (legs.legsA === '' || legs.legsB === '' || !Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) {
+      toast('Vul bij beide spelers het aantal legs in.', true);
+      return;
+    }
+    if (a === b) {
+      toast('Een gelijkspel kan niet.', true);
+      return;
+    }
+    if (Math.max(a, b) !== w.doel && !confirm(`De winnaar heeft geen ${w.doel} legs. Toch opslaan?`)) return;
+    Object.assign(body, { spelerA: w.a, spelerB: w.b, legsA: a, legsB: b });
+  }
+  try {
+    state.stand = await api('/api/beheer/uitslag', { method: 'POST', body: JSON.stringify(body) });
+    toast(legs === null ? 'Uitslag gewist.' : 'Uitslag opgeslagen.');
+    renderAlles();
+  } catch (err) {
+    toast(err.status === 401 || err.status === 403 ? 'Je bent niet (meer) ingelogd als beheerder.' : err.message, true);
+  }
+}
+
+function renderSchema(schema) {
+  const filter = state.filter;
+  const doetMee = (w) => !filter || w.a === filter || w.b === filter;
+  const blokken = [];
+
+  for (const r of schema.rondes) {
+    const ws = schema.poule.filter((w) => w.ronde === r.nummer && doetMee(w));
+    if (!ws.length && !(filter && r.rust === filter)) continue;
+    blokken.push(
+      h('section', { class: 'ronde' },
+        h('div', { class: 'ronde-kop' },
+          h('h3', null, `Ronde ${r.nummer}`),
+          r.rust ? h('span', { class: 'rust' }, `Rust: ${r.rust}`) : null
+        ),
+        ws.length
+          ? h('div', { class: 'wedstrijden' }, ws.map((w) => renderWedstrijd(w, { markeer: Boolean(filter) })))
+          : h('p', { class: 'leeg' }, `${filter} heeft deze ronde rust.`)
+      )
+    );
+  }
+
+  if (schema.ko.length) {
+    const ws = schema.ko.filter((w) => !filter || w.a === filter || w.b === filter || !w.a || !w.b);
+    if (ws.length) {
+      blokken.push(
+        h('section', { class: 'ronde knockout' },
+          h('div', { class: 'ronde-kop' }, h('h3', null, 'Knock-out')),
+          h('div', { class: 'wedstrijden' },
+            ws.map((w) => {
+              const kaart = renderWedstrijd(w, { markeer: Boolean(filter) && (w.a === filter || w.b === filter) });
+              kaart.querySelector('.wedstrijd-meta span').textContent = `${w.titel} · ${tijdFmt.format(w.tijd)} · Bord ${w.bord}`;
+              return kaart;
+            })
+          )
+        )
+      );
+    }
+  }
+
+  $('#schema-lijst').replaceChildren(...blokken);
+  $('#beheer-hint').hidden = !state.beheerder;
+
+  const c = state.config;
+  const best = (n) => `best of ${n * 2 - 1} legs`;
+  $('#schema-uitleg').textContent =
+    `Iedereen speelt één keer tegen iedereen (${best(c.legsOmTeWinnen)}), op ${c.borden} ${Number(c.borden) === 1 ? 'bord' : 'borden'}. ` +
+    (schema.kSize === 4
+      ? `De nummers 1 t/m 4 gaan door naar de halve finales; de finale is ${best(c.legsOmTeWinnenKnockout || c.legsOmTeWinnen)}.`
+      : schema.kSize === 2
+        ? `De nummers 1 en 2 spelen de finale (${best(c.legsOmTeWinnenKnockout || c.legsOmTeWinnen)}).`
+        : 'De nummer 1 van de poule is kampioen.') +
+    ' Tijden zijn een schatting.';
+}
+
+function renderStand(schema, stand) {
+  $('#stand-body').replaceChildren(
+    ...stand.lijst.map((r, i) => {
+      const saldo = r.lv - r.lt;
+      return h('tr', { class: schema.kSize && i < schema.kSize ? 'door' : '' },
+        h('td', null, i + 1),
+        h('td', { class: 'links' }, h('strong', null, r.naam), bijnaam(r.naam) ? h('span', { class: 'bijnaam' }, bijnaam(r.naam)) : null),
+        h('td', null, r.g),
+        h('td', null, r.w),
+        h('td', null, r.v),
+        h('td', null, `${r.lv}-${r.lt}`),
+        h('td', null, saldo > 0 ? `+${saldo}` : saldo),
+        h('td', { class: 'pnt' }, r.pnt)
+      );
+    })
+  );
+}
+
+function renderSpelers() {
+  const c = state.config;
+  $('#spelers-lijst').replaceChildren(
+    ...c.spelers.map((s) =>
+      h('div', { class: 'speler-kaart' },
+        h('span', { class: 'avatar', style: { background: kleur(s.naam) }, 'aria-hidden': 'true' }, initialen(s.naam)),
+        h('div', null, h('strong', null, s.naam), s.bijnaam ? h('em', null, s.bijnaam) : null)
+      )
+    )
+  );
+  const ere = Array.isArray(c.erelijst) ? c.erelijst : [];
+  $('#erelijst-blok').hidden = !ere.length;
+  $('#erelijst').replaceChildren(
+    ...[...ere].sort((a, b) => b.jaar - a.jaar).map((e) => h('li', null, h('span', null, e.jaar), e.winnaar))
+  );
+
+  const opties = [h('option', { value: '' }, 'Alle spelers'), ...c.spelers.map((s) => h('option', { value: s.naam }, s.naam))];
+  const select = $('#filter-speler');
+  select.replaceChildren(...opties);
+  select.value = state.filter;
+  $('#namen').replaceChildren(...c.spelers.map((s) => h('option', { value: s.naam })));
+}
+
+function renderAccount() {
+  const el = $('#account');
+  const link = $('#beheer-link');
+  if (state.gebruiker) {
+    el.replaceChildren(
+      state.beheerder ? 'Beheerder · ' : `${state.gebruiker.userDetails} · `,
+      h('a', { href: '/.auth/logout?post_logout_redirect_uri=/' }, 'Uitloggen')
+    );
+    link.hidden = true;
+  } else {
+    el.replaceChildren();
+    link.hidden = false;
+  }
+}
+
+function renderAlles() {
+  const schema = bouwSchema();
+  const stand = berekenStand(schema);
+  vulKnockout(schema, stand);
+  state.schema = schema;
+  state.berekend = stand;
+
+  renderKop(schema, stand);
+  renderAftellen();
+  renderMelding();
+  renderStemmen(schema, stand);
+  renderSchema(schema);
+  renderStand(schema, stand);
+  renderAccount();
+}
+
+/* ---------- Start ---------- */
+
+async function start() {
+  try {
+    const res = await fetch('data/toernooi.json', { cache: 'no-cache' });
+    state.config = await res.json();
+    maakFormats(state.config.tijdzone);
+  } catch {
+    document.querySelector('main').prepend(h('p', { class: 'melding' }, 'Het toernooibestand (data/toernooi.json) kon niet worden geladen.'));
+    return;
+  }
+
+  $('#kiezer').value = localStorage.getItem(LS_KIEZER) || '';
+  $('#kiezer').addEventListener('input', () => renderStemmen(state.schema, state.berekend));
+  $('#stem-form').addEventListener('submit', (e) => e.preventDefault());
+  $('#filter-speler').addEventListener('change', (e) => {
+    state.filter = e.target.value;
+    renderSchema(state.schema);
+  });
+
+  renderSpelers();
+  renderAlles();
+  await laadGebruiker();
+  await laadStand();
+
+  setInterval(renderAftellen, 1000);
+  setInterval(() => {
+    // Niet verversen terwijl de beheerder een uitslag aan het invullen is.
+    const bezigMetInvoer = document.querySelector('.score-invoer[data-gewijzigd]');
+    if (document.visibilityState === 'visible' && state.apiOk && !bezigMetInvoer) laadStand();
+  }, VERVERS_MS);
+}
+
+start();

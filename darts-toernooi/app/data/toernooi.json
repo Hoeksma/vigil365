@@ -1,0 +1,50 @@
+{
+  "naam": "Oudejaars Dartstoernooi",
+  "editie": 2026,
+  "start": "2026-12-30T19:00:00+01:00",
+  "tijdzone": "Europe/Amsterdam",
+  "locatie": "Nog te bepalen",
+  "format": "501 double out · poule: best of 5 legs · knock-out: best of 7 legs",
+  "legsOmTeWinnen": 3,
+  "legsOmTeWinnenKnockout": 4,
+  "borden": 2,
+  "minutenPerWedstrijd": 20,
+  "pauzeVoorKnockoutMinuten": 15,
+  "knockout": 4,
+  "stemmenSluitOp": "2026-12-30T19:00:00+01:00",
+  "spelers": [
+    {
+      "naam": "Speler 1",
+      "bijnaam": "De Treble Tovenaar"
+    },
+    {
+      "naam": "Speler 2",
+      "bijnaam": "Bullseye"
+    },
+    {
+      "naam": "Speler 3",
+      "bijnaam": "Dubbel Dertig"
+    },
+    {
+      "naam": "Speler 4",
+      "bijnaam": "De Kalibrator"
+    },
+    {
+      "naam": "Speler 5",
+      "bijnaam": "Pijltje"
+    },
+    {
+      "naam": "Speler 6",
+      "bijnaam": "Triple Twenty"
+    },
+    {
+      "naam": "Speler 7",
+      "bijnaam": "Checkout King"
+    },
+    {
+      "naam": "Speler 8",
+      "bijnaam": "De Rustige Hand"
+    }
+  ],
+  "erelijst": []
+}
