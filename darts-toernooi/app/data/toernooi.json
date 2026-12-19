@@ -14,36 +14,44 @@
   "stemmenSluitOp": "2026-12-30T19:00:00+01:00",
   "spelers": [
     {
-      "naam": "Speler 1",
-      "bijnaam": "De Treble Tovenaar"
+      "naam": "Michel",
+      "bijnaam": "Big Dick Moret",
+      "opkomst": ""
     },
     {
       "naam": "Speler 2",
-      "bijnaam": "Bullseye"
+      "bijnaam": "Bullseye",
+      "opkomst": ""
     },
     {
       "naam": "Speler 3",
-      "bijnaam": "Dubbel Dertig"
+      "bijnaam": "Dubbel Dertig",
+      "opkomst": ""
     },
     {
       "naam": "Speler 4",
-      "bijnaam": "De Kalibrator"
+      "bijnaam": "De Kalibrator",
+      "opkomst": ""
     },
     {
       "naam": "Speler 5",
-      "bijnaam": "Pijltje"
+      "bijnaam": "Pijltje",
+      "opkomst": ""
     },
     {
       "naam": "Speler 6",
-      "bijnaam": "Triple Twenty"
+      "bijnaam": "Triple Twenty",
+      "opkomst": ""
     },
     {
       "naam": "Speler 7",
-      "bijnaam": "Checkout King"
+      "bijnaam": "Checkout King",
+      "opkomst": ""
     },
     {
       "naam": "Speler 8",
-      "bijnaam": "De Rustige Hand"
+      "bijnaam": "De Rustige Hand",
+      "opkomst": ""
     }
   ],
   "erelijst": []

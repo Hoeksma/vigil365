@@ -10,7 +10,9 @@ Website voor het jaarlijkse dartstoernooi van de vriendengroep, gemaakt voor
   Filter op een speler om alleen diens wedstrijden te zien.
 - **Stand** van de poule, live bijgewerkt (de pagina ververst elke 30 seconden).
 - **Beheer**: een beheerder logt in en vult na elke wedstrijd de legs in.
-- Aftellen naar de avond, spelerslijst met bijnamen en een erelijst.
+- **Opkomst** per speler: tik op een speler en de dartnaam knalt in beeld met spotlights,
+  een draaiend dartbord, een pijl in de roos, confetti en de statistieken van de avond.
+- Aftellen naar de avond, confetti voor de kampioen en een erelijst.
 
 ## Mappen
 
@@ -37,7 +39,7 @@ Pas `app/data/toernooi.json` aan:
 | `borden`, `minutenPerWedstrijd`, `pauzeVoorKnockoutMinuten` | Voor de geschatte tijden |
 | `knockout` | `4` = halve finales + finale, `2` = alleen finale, `0` = nummer 1 van de poule wint |
 | `stemmenSluitOp` | Tot wanneer er gestemd kan worden (standaard de begintijd) |
-| `spelers` | Lijst met `naam` en `bijnaam` |
+| `spelers` | Lijst met `naam`, `bijnaam` (dartnaam, groot in beeld bij de opkomst) en optioneel `opkomst` (titel van het opkomstnummer) |
 | `erelijst` | Winnaars van eerdere jaren, bijv. `[{ "jaar": 2025, "winnaar": "Jan" }]` |
 
 > Pas de spelerslijst niet meer aan als er al uitslagen zijn ingevoerd: het schema

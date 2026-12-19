@@ -29,7 +29,12 @@ function h(tag, attrs, ...kinderen) {
     if (v === null || v === undefined || v === false) continue;
     if (k === 'class') el.className = v;
     else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
-    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k === 'style' && typeof v === 'object') {
+      for (const [p, w] of Object.entries(v)) {
+        if (p.startsWith('--')) el.style.setProperty(p, String(w));
+        else el.style[p] = w;
+      }
+    }
     else el.setAttribute(k, v === true ? '' : v);
   }
   for (const kind of kinderen.flat()) {
@@ -347,6 +352,10 @@ function renderKop(schema, stand) {
       )
     );
     blok.hidden = false;
+    if (!state.confettiGehad) {
+      state.confettiGehad = true;
+      confetti();
+    }
   } else {
     blok.hidden = true;
   }
@@ -411,6 +420,7 @@ function renderStemmen(schema, stand) {
       const klassen = ['stem-kaart'];
       if (mijnStem === s.naam) klassen.push('gekozen');
       if (n > 0 && n === max) klassen.push('leider');
+      if (state.raak === s.naam) klassen.push('raak');
       return h('button', {
         type: 'button',
         role: 'listitem',
@@ -419,6 +429,7 @@ function renderStemmen(schema, stand) {
         'aria-label': `Stem op ${s.naam}, nu ${n} ${n === 1 ? 'stem' : 'stemmen'}`,
         onclick: () => stem(s.naam),
       },
+        state.raak === s.naam ? dartSvg('stem-pijl') : null,
         h('span', { class: 'stem-naam' }, (winnaar === s.naam ? '🏆 ' : '') + s.naam),
         h('span', { class: 'stem-bijnaam' }, s.bijnaam ? `"${s.bijnaam}"` : '\u00a0'),
         h('div', { class: 'balk' }, h('i', { style: { width: pct + '%' } })),
@@ -469,6 +480,8 @@ async function stem(speler) {
       method: 'POST',
       body: JSON.stringify({ editie: state.config.editie, kiezer, speler, code: $('#stemcode').value }),
     });
+    state.raak = speler;
+    setTimeout(() => { state.raak = null; }, 1200);
     toast(`Je stem op ${speler} is opgeslagen!`);
   } catch (err) {
     toast(err.message, true);
@@ -633,16 +646,156 @@ function renderStand(schema, stand) {
   );
 }
 
+/* ---------- Animaties ---------- */
+
+const minderBeweging = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Een dartpijl als SVG (vaste opmaak, geen gebruikersinvoer).
+function dartSvg(klasse) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 120 24');
+  svg.setAttribute('class', 'pijl ' + klasse);
+  svg.setAttribute('aria-hidden', 'true');
+  const delen = [
+    ['path', { d: 'M0 12 L22 11 L22 13 Z', fill: '#cfd4d8' }],
+    ['rect', { x: 22, y: 9, width: 34, height: 6, rx: 2, fill: '#9aa3ab' }],
+    ['path', { d: 'M26 9v6M31 9v6M36 9v6M41 9v6M46 9v6', stroke: '#5d666e', 'stroke-width': 1.4 }],
+    ['rect', { x: 56, y: 10.5, width: 30, height: 3, fill: '#2b2f33' }],
+    ['path', { d: 'M84 12 L104 1 L120 1 L106 12 L120 23 L104 23 Z', fill: '#e3292e' }],
+    ['path', { d: 'M86 12 L106 12', stroke: '#fff', 'stroke-width': 1.2 }],
+  ];
+  for (const [tag, attrs] of delen) {
+    const el = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    svg.append(el);
+  }
+  return svg;
+}
+
+// Spelerskaarten schuiven één voor één in beeld.
+function kaartenInBeeld() {
+  const kaarten = document.querySelectorAll('.speler-kaart');
+  if (!('IntersectionObserver' in window) || minderBeweging()) {
+    kaarten.forEach((k) => k.classList.add('zichtbaar'));
+    return;
+  }
+  const kijker = new IntersectionObserver((items) => {
+    for (const it of items) {
+      if (it.isIntersecting) {
+        it.target.classList.add('zichtbaar');
+        kijker.unobserve(it.target);
+      }
+    }
+  }, { threshold: 0.2 });
+  kaarten.forEach((k) => kijker.observe(k));
+}
+
+function confetti(doel = document.body, aantal = 90) {
+  if (minderBeweging()) return;
+  const laag = h('div', { class: 'confetti', 'aria-hidden': 'true' });
+  const kleuren = ['#e3292e', '#1b8a4c', '#e8b931', '#f3e9d2', '#2fbf6c'];
+  for (let i = 0; i < aantal; i++) {
+    laag.append(h('i', {
+      style: {
+        left: Math.random() * 100 + '%',
+        background: kleuren[i % kleuren.length],
+        animationDelay: (Math.random() * 0.8).toFixed(2) + 's',
+        animationDuration: (2.4 + Math.random() * 1.8).toFixed(2) + 's',
+        '--draai': Math.round(Math.random() * 720 - 360) + 'deg',
+        '--zwaai': Math.round(Math.random() * 160 - 80) + 'px',
+      },
+    }));
+  }
+  doel.append(laag);
+  setTimeout(() => laag.remove(), 5000);
+}
+
+// Opkomst: volledig scherm met spotlights, naam en dartnaam.
+function opkomst(speler, terugNaar) {
+  const schema = state.schema;
+  const stand = state.berekend;
+  const positie = stand ? stand.lijst.findIndex((r) => r.naam === speler.naam) : -1;
+  const rij = positie >= 0 ? stand.lijst[positie] : null;
+  const stemmen = state.stand.tellingen?.[speler.naam] || 0;
+  const isKampioen = schema && stand && kampioen(schema, stand) === speler.naam;
+  const titel = speler.bijnaam || speler.naam;
+
+  const letters = [...titel].map((t, i) =>
+    h('span', { class: t === ' ' ? 'spatie' : '', style: { '--i': i } }, t === ' ' ? '\u00a0' : t)
+  );
+  const feit = (label, waarde) => h('div', null, h('dt', null, label), h('dd', null, waarde));
+  const saldo = rij ? rij.lv - rij.lt : 0;
+
+  const sluitKnop = h('button', { type: 'button', class: 'knop opkomst-sluit' }, 'Sluiten');
+  const scherm = h('div', {
+    class: 'opkomst' + (minderBeweging() ? ' stil' : ''),
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': `Opkomst van ${speler.naam}`,
+    style: { '--kleur': kleur(speler.naam) },
+  },
+    h('div', { class: 'spot spot-l' }),
+    h('div', { class: 'spot spot-r' }),
+    h('div', { class: 'opkomst-bord' }, h('img', { src: 'favicon.svg', alt: '' }), dartSvg('opkomst-pijl')),
+    h('div', { class: 'opkomst-inhoud' },
+      h('p', { class: 'aankondiging' }, isKampioen ? 'Dames en heren, uw regerend kampioen…' : 'Dames en heren, maak wat lawaai voor…'),
+      h('p', { class: 'opkomst-titel', 'aria-label': titel }, letters),
+      speler.bijnaam ? h('p', { class: 'opkomst-naam' }, speler.naam) : null,
+      speler.opkomst ? h('p', { class: 'opkomst-nummer' }, '♪ ' + speler.opkomst) : null,
+      h('dl', { class: 'opkomst-feiten' },
+        feit('Positie', rij && rij.g ? `#${positie + 1}` : '–'),
+        feit('Gewonnen', rij && rij.g ? `${rij.w} van ${rij.g}` : '–'),
+        feit('Legsaldo', rij && rij.g ? (saldo > 0 ? `+${saldo}` : String(saldo)) : '–'),
+        feit('Stemmen', String(stemmen))
+      )
+    ),
+    sluitKnop
+  );
+
+  const sluit = () => {
+    scherm.classList.add('weg');
+    document.removeEventListener('keydown', toets);
+    setTimeout(() => scherm.remove(), minderBeweging() ? 0 : 250);
+    document.body.classList.remove('geen-scroll');
+    terugNaar?.focus();
+  };
+  const toets = (e) => {
+    if (e.key === 'Escape') sluit();
+    if (e.key === 'Tab') { e.preventDefault(); sluitKnop.focus(); }
+  };
+  sluitKnop.addEventListener('click', sluit);
+  scherm.addEventListener('click', (e) => { if (e.target === scherm) sluit(); });
+  document.addEventListener('keydown', toets);
+
+  document.body.classList.add('geen-scroll');
+  document.body.append(scherm);
+  sluitKnop.focus({ preventScroll: true });
+  // Confetti zodra de pijl in het bord zit.
+  setTimeout(() => { if (scherm.isConnected) confetti(scherm, 60); }, 2300);
+}
+
 function renderSpelers() {
   const c = state.config;
   $('#spelers-lijst').replaceChildren(
-    ...c.spelers.map((s) =>
-      h('div', { class: 'speler-kaart' },
-        h('span', { class: 'avatar', style: { background: kleur(s.naam) }, 'aria-hidden': 'true' }, initialen(s.naam)),
-        h('div', null, h('strong', null, s.naam), s.bijnaam ? h('em', null, s.bijnaam) : null)
+    ...c.spelers.map((s, i) =>
+      h('button', {
+        type: 'button',
+        class: 'speler-kaart',
+        style: { '--kleur': kleur(s.naam), '--i': i },
+        'aria-label': `Opkomst van ${s.naam}${s.bijnaam ? ', ' + s.bijnaam : ''}`,
+        onclick: (e) => opkomst(s, e.currentTarget),
+      },
+        h('span', { class: 'avatar', 'aria-hidden': 'true' }, initialen(s.naam), dartSvg('kaart-pijl')),
+        h('span', { class: 'speler-tekst' },
+          s.bijnaam ? h('em', null, s.bijnaam) : null,
+          h('strong', null, s.naam),
+          h('span', { class: 'opkomst-knop' }, '▶ Opkomst')
+        )
       )
     )
   );
+  kaartenInBeeld();
   const ere = Array.isArray(c.erelijst) ? c.erelijst : [];
   $('#erelijst-blok').hidden = !ere.length;
   $('#erelijst').replaceChildren(

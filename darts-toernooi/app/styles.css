@@ -97,7 +97,9 @@ h1, h2, h3 { line-height: 1.15; margin: 0 0 0.4em; }
   background: url("favicon.svg") center / contain no-repeat;
   opacity: 0.12;
   pointer-events: none;
+  animation: held-draai 90s linear infinite;
 }
+@keyframes held-draai { from { transform: translateY(-50%) rotate(0deg); } to { transform: translateY(-50%) rotate(360deg); } }
 .held-binnen {
   position: relative;
   z-index: 1;
@@ -335,18 +337,217 @@ input:focus, select:focus { border-color: var(--creme); outline: none; }
 
 /* Spelers */
 .spelers-lijst { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 32px; }
-.speler-kaart { background: var(--kaart); border: 1px solid var(--lijn); border-radius: var(--radius); padding: 16px; display: flex; gap: 12px; align-items: center; }
+.speler-kaart {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 96px;
+  padding: 16px;
+  text-align: left;
+  font: inherit;
+  color: var(--tekst);
+  cursor: pointer;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 0% 50%, color-mix(in srgb, var(--kleur) 30%, transparent), transparent 60%),
+    var(--kaart);
+  border: 1px solid var(--lijn);
+  border-radius: var(--radius);
+  opacity: 0;
+  transform: translateY(24px) scale(0.97);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.speler-kaart.zichtbaar { animation: kaart-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1.2) forwards; animation-delay: calc(var(--i) * 90ms); }
+@keyframes kaart-in { to { opacity: 1; transform: none; } }
+.speler-kaart:hover, .speler-kaart:focus-visible {
+  border-color: var(--kleur);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--kleur) 35%, transparent);
+}
+.speler-kaart::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.12) 50%, transparent 70%);
+  transform: translateX(-100%);
+}
+.speler-kaart:hover::before { transform: translateX(100%); transition: transform 0.7s ease; }
 .avatar {
+  position: relative;
   flex: none;
-  width: 44px; height: 44px;
+  width: 56px; height: 56px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   font-weight: 900;
+  font-size: 1.1rem;
   color: #fff;
+  background: var(--kleur);
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--kleur);
 }
-.speler-kaart strong { display: block; }
-.speler-kaart em { color: var(--tekst-2); font-size: 0.9rem; }
+.speler-kaart:hover .avatar { animation: wiebel 0.4s ease 0.25s; }
+@keyframes wiebel { 30% { transform: rotate(-8deg) scale(1.05); } 60% { transform: rotate(6deg); } }
+.speler-tekst { display: flex; flex-direction: column; min-width: 0; }
+.speler-kaart em {
+  font-style: normal;
+  font-weight: 900;
+  font-size: 1.05rem;
+  line-height: 1.15;
+  color: var(--goud);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.speler-kaart strong { font-weight: 600; color: var(--tekst-2); }
+.opkomst-knop { font-size: 0.75rem; font-weight: 700; color: var(--tekst-2); margin-top: 4px; opacity: 0.7; }
+.speler-kaart:hover .opkomst-knop { color: var(--tekst); opacity: 1; }
+
+/* Dartpijl */
+.pijl { position: absolute; pointer-events: none; }
+.kaart-pijl {
+  width: 64px;
+  left: 30px;
+  top: 8px;
+  opacity: 0;
+  transform: translate(160px, -40px) rotate(-12deg);
+}
+.speler-kaart:hover .kaart-pijl { animation: pijl-in 0.3s cubic-bezier(0.3, 0, 0.6, 1) forwards; }
+@keyframes pijl-in {
+  0% { opacity: 1; transform: translate(160px, -40px) rotate(-12deg); }
+  85% { opacity: 1; transform: translate(0, 0) rotate(-12deg); }
+  92% { transform: translate(3px, -1px) rotate(-14deg); }
+  100% { opacity: 1; transform: translate(0, 0) rotate(-12deg); }
+}
+
+/* Stem raak */
+.stem-kaart.raak { animation: raak 0.5s ease 0.25s; }
+@keyframes raak { 20% { transform: translateX(-4px) rotate(-1deg); } 50% { transform: translateX(4px) rotate(1deg); } 80% { transform: translateX(-2px); } }
+.stem-pijl { width: 90px; right: 8px; top: 34px; animation: stem-pijl 0.35s cubic-bezier(0.3, 0, 0.6, 1) both; }
+@keyframes stem-pijl { from { transform: translate(220px, -60px) rotate(-15deg); } to { transform: translate(0, 0) rotate(-15deg); } }
+.stem-kaart.leider .balk > i { background-size: 200% 100%; animation: glans 2.2s linear infinite; }
+@keyframes glans { from { background-position: 200% 0; } to { background-position: 0 0; } }
+
+/* Confetti */
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 60; }
+.confetti i {
+  position: absolute;
+  top: -20px;
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  animation-name: val;
+  animation-timing-function: cubic-bezier(0.3, 0.4, 0.6, 1);
+  animation-fill-mode: forwards;
+}
+@keyframes val { to { transform: translate(var(--zwaai), 110vh) rotate(var(--draai)); } }
+
+/* Opkomst */
+.geen-scroll { overflow: hidden; }
+.opkomst {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 60%, color-mix(in srgb, var(--kleur) 35%, #000), #050607 70%);
+  animation: opkomst-in 0.35s ease;
+}
+.opkomst.weg { animation: opkomst-uit 0.25s ease forwards; }
+@keyframes opkomst-in { from { opacity: 0; } }
+@keyframes opkomst-uit { to { opacity: 0; transform: scale(1.04); } }
+.spot {
+  position: absolute;
+  top: -20vh;
+  width: 40vw;
+  height: 140vh;
+  background: linear-gradient(to bottom, rgba(255, 245, 210, 0.35), transparent 75%);
+  clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%);
+  filter: blur(6px);
+  mix-blend-mode: screen;
+}
+.spot-l { left: 5vw; transform-origin: 50% 0; animation: zwaai-l 3s ease-in-out infinite alternate; }
+.spot-r { right: 5vw; transform-origin: 50% 0; animation: zwaai-r 3.4s ease-in-out infinite alternate; }
+@keyframes zwaai-l { from { transform: rotate(-25deg); } to { transform: rotate(20deg); } }
+@keyframes zwaai-r { from { transform: rotate(25deg); } to { transform: rotate(-20deg); } }
+.opkomst-bord {
+  position: absolute;
+  width: min(80vmin, 640px);
+  aspect-ratio: 1;
+}
+.opkomst-bord img { width: 100%; height: 100%; opacity: 0.22; animation: draai 30s linear infinite; }
+@keyframes draai { to { transform: rotate(360deg); } }
+.opkomst-pijl {
+  width: 36%;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6));
+  left: 50%;
+  top: 46%;
+  opacity: 0;
+  transform-origin: 0 50%;
+  animation: groot-pijl 0.5s cubic-bezier(0.3, 0, 0.6, 1) 1.8s forwards;
+}
+@keyframes groot-pijl {
+  0% { opacity: 1; transform: translate(120vw, -60vh) rotate(-20deg); }
+  85% { opacity: 1; transform: translate(0, 0) rotate(-20deg); }
+  92% { opacity: 1; transform: translate(2%, -1%) rotate(-23deg); }
+  100% { opacity: 1; transform: translate(0, 0) rotate(-20deg); }
+}
+.opkomst-inhoud { position: relative; text-align: center; max-width: 900px; }
+.aankondiging {
+  margin: 0 0 12px;
+  color: var(--creme);
+  font-size: clamp(1rem, 2.6vw, 1.4rem);
+  font-style: italic;
+  opacity: 0;
+  animation: omhoog 0.6s ease 0.2s forwards;
+}
+.opkomst-titel {
+  margin: 0;
+  font-size: clamp(2.6rem, 10vw, 6.5rem);
+  font-weight: 900;
+  line-height: 0.95;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  color: var(--goud);
+  text-shadow: 0 0 30px color-mix(in srgb, var(--goud) 60%, transparent), 0 6px 0 rgba(0, 0, 0, 0.5);
+}
+.opkomst-titel span {
+  display: inline-block;
+  opacity: 0;
+  transform: scale(3) translateY(-20px);
+  animation: letter 0.35s cubic-bezier(0.2, 0.8, 0.3, 1.3) forwards;
+  animation-delay: calc(0.7s + var(--i) * 55ms);
+}
+@keyframes letter { to { opacity: 1; transform: none; } }
+.opkomst-naam {
+  margin: 14px 0 0;
+  font-size: clamp(1.3rem, 4vw, 2.2rem);
+  font-weight: 800;
+  opacity: 0;
+  animation: omhoog 0.6s ease 1.5s forwards;
+}
+.opkomst-nummer { margin: 8px 0 0; color: var(--creme); opacity: 0; animation: omhoog 0.6s ease 1.7s forwards; }
+.opkomst-feiten {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 28px auto 0;
+  max-width: 560px;
+  opacity: 0;
+  animation: omhoog 0.6s ease 2.3s forwards;
+}
+.opkomst-feiten div { background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 12px; padding: 10px 6px; }
+.opkomst-feiten dt { font-size: 0.7rem; color: var(--tekst-2); text-transform: uppercase; letter-spacing: 0.06em; }
+.opkomst-feiten dd { margin: 2px 0 0; font-size: 1.3rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+@keyframes omhoog { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.opkomst-sluit { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; }
+.opkomst.stil *, .opkomst.stil { animation: none !important; opacity: 1 !important; transform: none !important; }
+.opkomst.stil .opkomst-pijl { transform: rotate(-20deg) !important; }
+
+@media (max-width: 560px) {
+  .opkomst-feiten { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .erelijst { padding-left: 0; list-style: none; display: grid; gap: 8px; max-width: 520px; }
 .erelijst li { background: var(--kaart); border: 1px solid var(--lijn); border-radius: 10px; padding: 10px 14px; display: flex; gap: 12px; }
 .erelijst li span { color: var(--goud); font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -386,4 +587,6 @@ input:focus, select:focus { border-color: var(--creme); outline: none; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }
+  .speler-kaart { opacity: 1; transform: none; }
+  .confetti { display: none; }
 }
