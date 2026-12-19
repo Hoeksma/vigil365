@@ -9,6 +9,7 @@
   <meta name="theme-color" content="#111315">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
+  <script src="vendor/qrcode.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -48,6 +49,33 @@
 
     <div id="melding" class="melding" role="status" hidden></div>
 
+    <section id="beheer" class="blok beheer" hidden>
+      <div class="blok-kop">
+        <h2>Beheer</h2>
+        <p class="sub">Alleen jij ziet dit. Tik na elke leg op +1 leg; bij de winnende leg wordt de uitslag opgeslagen. Het duelscherm loopt vanzelf mee.</p>
+      </div>
+      <h3>Nu bezig</h3>
+      <div id="beheer-live" class="beheer-live"></div>
+      <div class="beheer-raster">
+        <div>
+          <h3>Laatste 180's en finishes</h3>
+          <ul id="beheer-acties" class="beheer-acties"></ul>
+        </div>
+        <div>
+          <h3>Afmeldingen</h3>
+          <p class="sub">Wedstrijden van een afgemelde speler vervallen en tellen niet mee voor de stand. Een wedstrijd naar een ander bord verplaatsen doe je in het speelschema.</p>
+          <div id="beheer-afmelden"></div>
+        </div>
+      </div>
+      <div id="beheer-archief" class="beheer-archief" hidden></div>
+      <div class="beheer-reset">
+        <h3>Opnieuw beginnen</h3>
+        <p class="sub">Handig na een proefronde.</p>
+        <button id="reset-uitslagen" class="knop knop-klein" type="button">Uitslagen en statistieken wissen</button>
+        <button id="reset-alles" class="knop knop-klein knop-gevaar" type="button">Alles wissen, ook stemmen</button>
+      </div>
+    </section>
+
     <section id="stemmen" class="blok">
       <div class="blok-kop">
         <h2>Wie wordt de kampioen?</h2>
@@ -69,6 +97,19 @@
         <summary>Wie stemde op wie?</summary>
         <ul id="wie-lijst"></ul>
       </details>
+
+      <div class="voorspel-blok">
+        <div class="voorspel-links">
+          <h3>Voorspel de wedstrijden</h3>
+          <p class="sub">Tik per wedstrijd op wie er volgens jou wint. Elke goede voorspelling is een punt. Voorspellen kan tot de wedstrijd begint.</p>
+          <div id="voorspel-lijst" class="voorspel-lijst"></div>
+          <button id="voorspel-meer" class="knop knop-klein" type="button" hidden>Toon alle wedstrijden</button>
+        </div>
+        <div class="voorspel-rechts">
+          <h3>Beste voorspellers</h3>
+          <ol id="voorspel-ranglijst" class="ranglijst"></ol>
+        </div>
+      </div>
     </section>
 
     <section id="schema" class="blok">
@@ -91,7 +132,7 @@
     <section id="stand" class="blok">
       <div class="blok-kop">
         <h2>Stand poule</h2>
-        <p class="sub">2 punten per gewonnen wedstrijd. Bij gelijke punten telt het legsaldo, dan het aantal gewonnen legs, dan de onderlinge wedstrijd.</p>
+        <p class="sub">2 punten per gewonnen wedstrijd; 180 = aantal 180's, HF = hoogste finish. Bij gelijke punten telt het legsaldo, dan het aantal gewonnen legs, dan de onderlinge wedstrijd.</p>
       </div>
       <div class="tabel-wrap">
         <table class="tabel">
@@ -104,12 +145,15 @@
               <th scope="col" title="Verloren">V</th>
               <th scope="col" title="Legs voor - tegen">Legs</th>
               <th scope="col" title="Legsaldo">+/-</th>
+              <th scope="col" title="Aantal 180's">180</th>
+              <th scope="col" title="Hoogste finish">HF</th>
               <th scope="col" title="Punten">Pnt</th>
             </tr>
           </thead>
           <tbody id="stand-body"></tbody>
         </table>
       </div>
+      <p id="records" class="records" hidden></p>
     </section>
 
     <section id="spelers" class="blok">
@@ -118,9 +162,15 @@
         <p class="sub">Tik op een speler voor de opkomst.</p>
       </div>
       <div id="spelers-lijst" class="spelers-lijst"></div>
-      <div id="erelijst-blok" hidden>
-        <h3>Erelijst</h3>
-        <ol id="erelijst" class="erelijst"></ol>
+      <div id="erelijst-blok" class="archief" hidden>
+        <div>
+          <h3>Erelijst</h3>
+          <ol id="erelijst" class="erelijst"></ol>
+        </div>
+        <div>
+          <h3>Meeste titels</h3>
+          <ol id="titels" class="ranglijst"></ol>
+        </div>
       </div>
     </section>
   </main>

@@ -83,3 +83,54 @@ test('anonieme stemmen verbergen wie op wie stemde', async () => {
   assert.ok(r.jsonBody.aantalStemmen > 0);
   delete process.env.STEMMEN_ANONIEM;
 });
+
+for (const f of ['beheer', 'voorspel']) require(path.join(__dirname, '../src/functions', f + '.js'));
+
+test('live-stand, uitslag wist live, acties en instellingen', async () => {
+  const id = 'P~speler-3~speler-4';
+  const basis = { editie: '2026', wedstrijd: id, spelerA: 'Speler 3', spelerB: 'Speler 4' };
+  let r = await routes['beheer/live'](verzoek({ body: { ...basis, legsA: 1, legsB: 0 } }), ctx);
+  assert.equal(r.status, 403);
+  r = await routes['beheer/live'](verzoek({ body: { ...basis, legsA: 1, legsB: 0 }, rol: beheerder }), ctx);
+  assert.equal(r.jsonBody.live[id].legsA, 1);
+
+  r = await routes.voorspel(verzoek({ body: { editie: '2026', kiezer: 'Jan', wedstrijd: id, speler: 'Speler 3' } }), ctx);
+  assert.equal(r.status, 403, 'voorspellen dicht zodra live');
+
+  r = await routes['beheer/uitslag'](verzoek({ body: { ...basis, legsA: 3, legsB: 1 }, rol: beheerder }), ctx);
+  assert.equal(r.jsonBody.live[id], undefined);
+  r = await routes['beheer/live'](verzoek({ body: { ...basis, legsA: 1, legsB: 1 }, rol: beheerder }), ctx);
+  assert.equal(r.status, 409);
+
+  r = await routes['beheer/actie'](verzoek({ body: { editie: '2026', soort: '180', speler: 'Speler 3' }, rol: beheerder }), ctx);
+  assert.equal(r.jsonBody.acties.length, 1);
+  r = await routes['beheer/actie'](verzoek({ body: { editie: '2026', soort: 'finish', speler: 'Speler 3', waarde: 169 }, rol: beheerder }), ctx);
+  assert.equal(r.status, 400);
+  r = await routes['beheer/actie'](verzoek({ body: { editie: '2026', soort: 'finish', speler: 'Speler 3', waarde: 121 }, rol: beheerder }), ctx);
+  assert.equal(r.jsonBody.acties.length, 2);
+  const eerste = r.jsonBody.acties[0].id;
+  r = await routes['beheer/actie'](verzoek({ body: { editie: '2026', id: eerste, verwijderen: true }, rol: beheerder }), ctx);
+  assert.equal(r.jsonBody.acties.length, 1);
+
+  r = await routes['beheer/instellingen'](verzoek({ body: { editie: '2026', afgemeld: ['Speler 4'], borden: { [id]: 2 } }, rol: beheerder }), ctx);
+  assert.deepEqual(r.jsonBody.instellingen, { afgemeld: ['Speler 4'], borden: { [id]: 2 } });
+  r = await routes['beheer/instellingen'](verzoek({ body: { editie: '2026', afgemeld: [], borden: { [id]: 99 } }, rol: beheerder }), ctx);
+  assert.equal(r.status, 400);
+});
+
+test('voorspellen en reset', async () => {
+  const id = 'P~speler-5~speler-6';
+  let r = await routes.voorspel(verzoek({ body: { editie: '2026', kiezer: 'Jan', wedstrijd: id, speler: 'Speler 5' } }), ctx);
+  assert.equal(r.status, 200);
+  r = await routes.voorspel(verzoek({ body: { editie: '2026', kiezer: 'jan', wedstrijd: id, speler: 'Speler 6' } }), ctx);
+  assert.equal(r.jsonBody.voorspellingen.filter((v) => v.wedstrijd === id).length, 1);
+  assert.equal(r.jsonBody.voorspellingen.find((v) => v.wedstrijd === id).speler, 'Speler 6');
+
+  r = await routes['beheer/reset'](verzoek({ body: { editie: '2026', wat: ['iets'] }, rol: beheerder }), ctx);
+  assert.equal(r.status, 400);
+  r = await routes['beheer/reset'](verzoek({ body: { editie: '2026', wat: ['uitslagen', 'live', 'acties', 'instellingen', 'voorspellingen'] }, rol: beheerder }), ctx);
+  assert.equal(Object.keys(r.jsonBody.uitslagen).length, 0);
+  assert.equal(r.jsonBody.voorspellingen.length, 0);
+  assert.equal(r.jsonBody.acties.length, 0);
+  assert.ok(r.jsonBody.aantalStemmen > 0, 'stemmen blijven staan');
+});

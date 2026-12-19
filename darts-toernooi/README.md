@@ -10,10 +10,20 @@ Website voor het jaarlijkse dartstoernooi van de vriendengroep, gemaakt voor
   Filter op een speler om alleen diens wedstrijden te zien.
 - **Duelscherm voor de beamer** (`/#duel`): per bord groot wie er nu tegen wie gooit, wie straks
   aan de beurt is en de stand. Ververst elke 10 seconden; zodra de beheerder een uitslag invoert,
-  verschijnt op dat bord het volgende duel met een grote "VS"-intro. Met de VS-knop in het
+  verschijnt op dat bord het volgende duel met een grote "VS"-intro. Tijdens een wedstrijd staat de
+  live legstand tussen de spelers; onderin staan de records van de avond en een **QR-code** naar de site. Met de VS-knop in het
   speelschema start je die intro ook zelf.
 - **Stand** van de poule, live bijgewerkt (de pagina ververst elke 30 seconden).
-- **Beheer**: een beheerder logt in en vult na elke wedstrijd de legs in.
+- **Voorspellen per wedstrijd**: tik op wie er volgens jou wint, tot de wedstrijd begint.
+  Elke goede voorspelling is een punt; er is een ranglijst van de beste voorspellers.
+- **Beheer** (op de telefoon bij het bord):
+  - live legstand bijhouden met **+1 leg**; bij de winnende leg wordt de uitslag opgeslagen
+  - **180's** en **finishes** noteren (met ongedaan maken); die verschijnen in de stand en als
+    grote animatie op het duelscherm (180, en finishes van 100 of meer)
+  - een speler **afmelden** (diens wedstrijden vervallen en tellen niet mee)
+  - een wedstrijd naar een **ander bord** verplaatsen (in het speelschema)
+  - **opnieuw beginnen** na een proefronde (uitslagen wissen, of alles inclusief stemmen)
+  - na de finale een kant-en-klare regel voor de **erelijst**
 - **Opkomst** per speler: tik op een speler en de dartnaam knalt in beeld met spotlights,
   een draaiend dartbord, een pijl in de roos, confetti en de statistieken van de avond.
 - Aftellen naar de avond, confetti voor de kampioen en een erelijst.
@@ -43,8 +53,9 @@ Pas `app/data/toernooi.json` aan:
 | `borden`, `minutenPerWedstrijd`, `pauzeVoorKnockoutMinuten` | Voor de geschatte tijden |
 | `knockout` | `4` = halve finales + finale, `2` = alleen finale, `0` = nummer 1 van de poule wint |
 | `stemmenSluitOp` | Tot wanneer er gestemd kan worden (standaard de begintijd) |
-| `spelers` | Lijst met `naam`, `bijnaam` (dartnaam, groot in beeld bij de opkomst) en optioneel `opkomst` (titel van het opkomstnummer) |
-| `erelijst` | Winnaars van eerdere jaren, bijv. `[{ "jaar": 2025, "winnaar": "Jan" }]` |
+| `websiteUrl` | Adres voor de QR-code op het duelscherm, bijv. `https://darts.example.nl`. Leeg = het adres waarop het scherm draait. |
+| `spelers` | Lijst met `naam`, `bijnaam` (dartnaam), optioneel `opkomst` (titel van het opkomstnummer) en `foto` (bijv. `img/michel.jpg`, zie `app/img/`) |
+| `erelijst` | Archief van eerdere jaren, bijv. `[{ "jaar": 2025, "winnaar": "Jan", "finale": "Jan – Piet 4-2", "meeste180": "Jan (3)", "hoogsteFinish": "Piet (121)" }]`. Alleen `jaar` en `winnaar` zijn verplicht. Na de finale staat in het beheerblok een regel die je zo kunt plakken. |
 
 > Pas de spelerslijst niet meer aan als er al uitslagen zijn ingevoerd: het schema
 > wordt uit de volgorde van de spelers berekend.
@@ -52,7 +63,8 @@ Pas `app/data/toernooi.json` aan:
 ## Deployen naar Azure
 
 1. **Opslagaccount** aanmaken (Storage account, Standard LRS). Kopieer bij *Access keys* de
-   *Connection string*. De tabellen `stemmen` en `uitslagen` worden automatisch aangemaakt.
+   *Connection string*. De tabellen (`stemmen`, `uitslagen`, `live`, `acties`, `instellingen`,
+   `voorspellingen`) worden automatisch aangemaakt.
 2. **Static Web App** aanmaken in de Azure portal:
    - Plan: *Free*
    - Bron: GitHub, kies deze repository en de branch
@@ -85,6 +97,15 @@ DEV_BEHEERDER=1 node dev-server.js   # als beheerder, om uitslagen in te voeren
 
 Zonder `STORAGE_CONNECTION_STRING` worden gegevens in het geheugen bewaard. API-tests: `cd api && npm test`.
 
+## Op de avond zelf
+
+1. Zet een laptop met de beamer op `/#duel` en klik op *Volledig scherm*.
+2. De beheerder houdt bij elk bord op de telefoon de legs bij in het blok **Beheer** bovenaan de site
+   (eerst inloggen via de link onderaan). 180 of finish? Even op de knop tikken.
+3. Iedereen scant de QR-code om te stemmen, te voorspellen en mee te kijken.
+
+Doe vooraf een proefronde en wis daarna alles met *Uitslagen en statistieken wissen*.
+
 ## Goed om te weten
 
 - Stemmen gaat op naam, zonder account. Iemand kan dus onder een andere naam stemmen;
@@ -92,4 +113,6 @@ Zonder `STORAGE_CONNECTION_STRING` worden gegevens in het geheugen bewaard. API-
   vervangt de vorige stem.
 - Uitslagen invoeren kan alleen met de rol `beheerder`; dat wordt zowel door Static Web Apps
   als door de API zelf gecontroleerd.
-- Is de API onbereikbaar, dan bewaart de site stemmen alleen in de browser en meldt dat.
+- Is de API onbereikbaar, dan bewaart de site stemmen en voorspellingen alleen in de browser en meldt dat.
+- Voorspellingen zijn altijd op naam zichtbaar (voor de ranglijst), ook als `STEMMEN_ANONIEM` aan staat.
+- `app/vendor/qrcode.js` is qrcode-generator 2.0.4 van Kazuhiko Arase (MIT-licentie).

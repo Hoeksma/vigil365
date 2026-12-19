@@ -550,7 +550,9 @@ input:focus, select:focus { border-color: var(--creme); outline: none; }
 }
 .erelijst { padding-left: 0; list-style: none; display: grid; gap: 8px; max-width: 520px; }
 .erelijst li { background: var(--kaart); border: 1px solid var(--lijn); border-radius: 10px; padding: 10px 14px; display: flex; gap: 12px; }
-.erelijst li span { color: var(--goud); font-weight: 800; font-variant-numeric: tabular-nums; }
+.erelijst li .jaar { color: var(--goud); font-weight: 800; font-variant-numeric: tabular-nums; }
+.erelijst li small { display: block; color: var(--tekst-2); }
+.archief { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
 
 .leeg { color: var(--tekst-2); font-style: italic; }
 
@@ -710,7 +712,7 @@ body.duel-modus > .kop, body.duel-modus > main, body.duel-modus > .voet { displa
 .duel-kampioen strong { font-size: clamp(2.6rem, 9vw, 7rem); line-height: 1; color: var(--goud); text-transform: uppercase; text-shadow: 0 0 40px rgba(232, 185, 49, 0.5); }
 .duel-kampioen > span:last-child { font-size: clamp(1.4rem, 3vw, 2.4rem); font-weight: 800; }
 
-.duel-voet { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: clamp(12px, 2vw, 28px); }
+.duel-voet { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: clamp(12px, 2vw, 28px); align-items: start; }
 .duel-voet h3 { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--tekst-2); margin-bottom: 8px; }
 .duel-straks ol, .duel-stand ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .duel-straks ol { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
@@ -817,9 +819,233 @@ body.duel-modus > .kop, body.duel-modus > main, body.duel-modus > .voet { displa
 @keyframes schud { 25% { transform: translate(-6px, 3px); } 50% { transform: translate(5px, -4px); } 75% { transform: translate(-3px, 2px); } }
 .duel-intro.stil, .duel-intro.stil * { animation: none !important; opacity: 1 !important; transform: none !important; }
 
+
+/* Foto's in avatars */
+.avatar img, .duel-avatar img, .intro-avatar img, .live-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.avatar, .duel-avatar, .intro-avatar, .live-avatar { overflow: visible; }
+
+/* Wedstrijdstatus */
+.wedstrijd.vervallen { opacity: 0.45; }
+.wedstrijd.vervallen .speler { text-decoration: line-through; }
+.status-vervallen { color: var(--tekst-2); font-weight: 700; }
+.status-live { color: #fff; background: var(--rood); padding: 0 8px; border-radius: 999px; font-weight: 800; animation: puls 1.2s infinite; }
+.wedstrijd.is-live { border-color: var(--rood); }
+.duel .score.live { background: var(--rood); color: #fff; }
+.bord-keuze { min-width: 0; width: auto; padding: 4px 8px; font-size: 0.85rem; }
+.wedstrijd-acties { flex-wrap: wrap; align-items: center; }
+
+/* Records en afgemeld */
+.records { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 0; color: var(--goud); font-weight: 700; }
+.tabel tr.afgemeld td { opacity: 0.5; font-style: italic; }
+.stem-kaart.afgemeld { opacity: 0.45; }
+.speler-kaart.afgemeld { opacity: 0.5 !important; filter: grayscale(0.8); }
+.speler-kaart.afgemeld .opkomst-knop::after { content: " · afgemeld"; color: var(--rood); }
+
+/* Voorspellen */
+.voorspel-blok {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid var(--lijn);
+}
+.voorspel-blok h3 { font-size: 1.3rem; }
+.voorspel-lijst { display: grid; gap: 10px; margin-bottom: 12px; }
+.voorspel-rij { background: var(--kaart); border: 1px solid var(--lijn); border-radius: 12px; padding: 10px 12px; }
+.voorspel-meta { display: block; font-size: 0.8rem; color: var(--tekst-2); margin-bottom: 8px; }
+.voorspel-paar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
+.vk-vs { color: var(--tekst-2); font-weight: 800; font-size: 0.85rem; }
+.voorspel-knop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 2px solid var(--lijn);
+  background: var(--bg-2);
+  color: var(--tekst);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.voorspel-knop:hover:not(:disabled) { border-color: var(--creme); transform: translateY(-1px); }
+.voorspel-knop.gekozen { border-color: var(--groen-licht); background: rgba(27, 138, 76, 0.25); }
+.voorspel-knop.raak { animation: raak 0.5s ease; }
+.vk-naam { font-weight: 800; text-align: center; overflow-wrap: anywhere; }
+.vk-aantal { font-size: 0.75rem; color: var(--tekst-2); }
+.ranglijst { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ranglijst li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--kaart);
+  border: 1px solid var(--lijn);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.ranglijst li.ik { border-color: var(--groen-licht); }
+.ranglijst li.leeg { color: var(--tekst-2); font-style: italic; }
+.ranglijst .pos { width: 1.6em; font-weight: 900; color: var(--tekst-2); }
+.ranglijst .nm { flex: 1; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranglijst .pt { font-weight: 800; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.ranglijst li:first-child:not(.leeg) .pos { color: var(--goud); }
+
+/* Beheer */
+.beheer { border-bottom: 1px solid var(--lijn); padding-bottom: 40px; }
+.beheer h3 { margin-top: 8px; }
+.beheer-live { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; margin-bottom: 28px; }
+.live-kaart { background: var(--kaart); border: 1px solid var(--rood); border-radius: var(--radius); overflow: hidden; }
+.live-kop { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; background: rgba(0, 0, 0, 0.3); color: var(--tekst-2); font-size: 0.9rem; font-weight: 700; }
+.live-rij {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "av naam legs" "knop knop knop" "extra extra extra";
+  gap: 10px 12px;
+  align-items: center;
+  padding: 14px;
+  border-top: 1px solid var(--lijn);
+}
+.live-avatar {
+  grid-area: av;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--kleur);
+  color: #fff;
+  font-weight: 900;
+}
+.live-naam { grid-area: naam; display: flex; flex-direction: column; min-width: 0; }
+.live-naam b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-naam small { color: var(--tekst-2); }
+.live-legs { grid-area: legs; font-size: 2.4rem; font-weight: 900; font-variant-numeric: tabular-nums; min-width: 1.4em; text-align: center; }
+.live-knoppen { grid-area: knop; display: grid; grid-template-columns: 56px 1fr; gap: 8px; }
+.live-knoppen .knop { min-height: 48px; font-size: 1.05rem; }
+.live-extra { grid-area: extra; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
+.finish-invoer { min-width: 0; width: 100%; padding: 6px 10px; font-size: 16px; }
+.knop-180 { background: var(--goud); border-color: var(--goud); color: #111; font-weight: 900; }
+.knop-180:hover { background: #f5cc4b; color: #111; }
+.knop-gevaar { border-color: var(--rood); color: #ffb4b6; }
+.knop-gevaar:hover { background: var(--rood); color: #fff; }
+.beheer-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-bottom: 24px; }
+.beheer-acties { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.beheer-acties li { display: flex; align-items: center; gap: 10px; background: var(--kaart); border: 1px solid var(--lijn); border-radius: 10px; padding: 6px 6px 6px 12px; }
+.beheer-acties li.leeg { color: var(--tekst-2); font-style: italic; padding: 10px 12px; }
+.beheer-acties .actie-soort { font-weight: 900; color: var(--goud); min-width: 4.5em; }
+.beheer-acties .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.beheer-acties .tijd { color: var(--tekst-2); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.vinkjes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.vinkje { display: inline-flex; align-items: center; gap: 8px; background: var(--kaart); border: 1px solid var(--lijn); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.vinkje input { min-width: 0; width: 18px; height: 18px; accent-color: var(--rood); }
+.beheer-archief { background: rgba(232, 185, 49, 0.08); border: 1px solid var(--goud); border-radius: var(--radius); padding: 16px; margin-bottom: 24px; }
+.beheer-archief pre { background: var(--bg); border-radius: 10px; padding: 12px; overflow-x: auto; font-size: 0.85rem; }
+.beheer-reset { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.beheer-reset h3, .beheer-reset p { flex-basis: 100%; margin-bottom: 0; }
+
+/* Duelscherm: live score, records, QR */
+.duel-score { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.duel-score .live-label {
+  background: var(--rood);
+  color: #fff;
+  font-weight: 900;
+  font-size: clamp(0.8rem, 1.2vw, 1.1rem);
+  padding: 2px 12px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  animation: puls 1.2s infinite;
+}
+.duel-score .legs { display: flex; align-items: center; gap: 0.2em; font-size: clamp(2.4rem, 6vw, 6rem); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+.duel-score .legs i { font-style: normal; color: var(--tekst-2); font-weight: 400; }
+.duel-score .legs-label { color: var(--tekst-2); font-size: clamp(0.8rem, 1.2vw, 1rem); text-transform: uppercase; letter-spacing: 0.1em; }
+.duel-score.gewijzigd .legs { animation: score-pop 0.6s cubic-bezier(0.2, 0.8, 0.3, 1.5); }
+@keyframes score-pop { 0% { transform: scale(1.6); color: var(--goud); } 100% { transform: none; } }
+.duel-records ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.duel-records li {
+  display: flex;
+  flex-direction: column;
+  background: rgba(31, 35, 39, 0.75);
+  border: 1px solid var(--lijn);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: clamp(0.85rem, 1.3vw, 1.1rem);
+}
+.duel-records li span { color: var(--tekst-2); font-size: 0.8em; }
+.duel-records li b { color: var(--goud); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duel-qr { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--tekst-2); font-size: 0.85rem; font-weight: 700; }
+.duel-qr svg { width: clamp(90px, 13vh, 150px); height: auto; display: block; }
+
+/* 180 en hoge finish */
+.actie-scherm {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  cursor: pointer;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--kleur) 55%, #000), #000 70%);
+  animation: opkomst-in 0.2s ease;
+}
+.actie-scherm.weg { animation: opkomst-uit 0.3s ease forwards; }
+.actie-scherm.is-180 { background: radial-gradient(circle at 50% 50%, #7a1013, #000 70%); }
+.stralen {
+  position: absolute;
+  width: 220vmax;
+  height: 220vmax;
+  background: repeating-conic-gradient(from 0deg, rgba(232, 185, 49, 0.18) 0deg 8deg, transparent 8deg 20deg);
+  animation: draai 18s linear infinite;
+}
+.actie-inhoud { position: relative; text-align: center; padding: 20px; }
+.actie-getal {
+  margin: 0;
+  font-size: clamp(7rem, 32vw, 26rem);
+  font-weight: 900;
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  color: var(--goud);
+  text-shadow: 0 0 60px rgba(232, 185, 49, 0.7), 0 10px 0 #5c3d00;
+}
+.actie-getal span {
+  display: inline-block;
+  animation: cijfer 0.5s cubic-bezier(0.2, 0.8, 0.3, 1.6) both;
+  animation-delay: calc(var(--i) * 0.12s);
+}
+@keyframes cijfer { from { opacity: 0; transform: translateY(-60vh) rotate(-20deg) scale(0.6); } }
+.actie-tekst {
+  margin: 10px 0 0;
+  font-size: clamp(1.6rem, 5vw, 4rem);
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  color: #fff;
+  animation: omhoog 0.5s ease 0.5s both, schud 0.4s ease 0.9s;
+}
+.actie-speler {
+  margin: 14px 0 0;
+  font-size: clamp(1.4rem, 4vw, 3rem);
+  font-weight: 900;
+  text-transform: uppercase;
+  color: var(--goud);
+  animation: omhoog 0.5s ease 0.8s both;
+}
+.actie-naam { margin: 4px 0 0; font-size: clamp(1rem, 2.4vw, 1.6rem); font-weight: 700; animation: omhoog 0.5s ease 0.9s both; }
+.actie-scherm.stil, .actie-scherm.stil * { animation: none !important; opacity: 1 !important; transform: none !important; }
+
 @media (max-width: 760px) {
   .duel-borden { grid-template-columns: 1fr; }
   .duel-voet { grid-template-columns: 1fr; }
+  .duel-qr { display: none; }
+  .voorspel-blok { grid-template-columns: 1fr; }
+  .beheer-live { grid-template-columns: 1fr; }
   .duel-knoppen { opacity: 1; }
   .duel-intro { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto 1fr auto; }
   .intro-vs { justify-self: center; }

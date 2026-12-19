@@ -7,7 +7,14 @@
 
 const { TableClient, odata } = require('@azure/data-tables');
 
-const TABELLEN = { stemmen: 'stemmen', uitslagen: 'uitslagen' };
+const TABELLEN = {
+  stemmen: 'stemmen',
+  uitslagen: 'uitslagen',
+  live: 'live',
+  acties: 'acties',
+  instellingen: 'instellingen',
+  voorspellingen: 'voorspellingen',
+};
 
 const verbinding = process.env.STORAGE_CONNECTION_STRING || '';
 const geheugen = new Map(); // tabel -> Map(key -> entity)
@@ -72,4 +79,22 @@ async function verwijder(tabel, partitie, rij) {
   }
 }
 
-module.exports = { TABELLEN, soort, lijst, bewaar, verwijder };
+async function haal(tabel, partitie, rij) {
+  if (!verbinding) return memTabel(tabel).get(`${partitie}|${rij}`) || null;
+  const c = await client(tabel);
+  try {
+    return await c.getEntity(partitie, rij);
+  } catch (err) {
+    if (err.statusCode === 404) return null;
+    throw err;
+  }
+}
+
+// Alles van één editie in een tabel verwijderen.
+async function leeg(tabel, partitie) {
+  const items = await lijst(tabel, partitie);
+  for (const e of items) await verwijder(tabel, partitie, e.rowKey);
+  return items.length;
+}
+
+module.exports = { TABELLEN, soort, lijst, bewaar, verwijder, haal, leeg };

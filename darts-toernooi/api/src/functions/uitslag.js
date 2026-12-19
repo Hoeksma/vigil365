@@ -19,27 +19,29 @@ app.http('uitslag', {
     if (!body) return h.fout(400, 'Ongeldig verzoek.');
 
     const ed = h.editie(body.editie);
-    const wedstrijd = typeof body.wedstrijd === 'string' ? body.wedstrijd : '';
+    const wedstrijd = h.wedstrijdId(body.wedstrijd);
     if (!ed) return h.fout(400, 'Ongeldige editie.');
-    if (!/^[A-Za-z0-9~_-]{1,200}$/.test(wedstrijd)) return h.fout(400, 'Ongeldige wedstrijd.');
+    if (!wedstrijd) return h.fout(400, 'Ongeldige wedstrijd.');
 
     try {
       if (body.verwijderen === true) {
         await opslag.verwijder(opslag.TABELLEN.uitslagen, ed, wedstrijd);
+        await opslag.verwijder(opslag.TABELLEN.live, ed, wedstrijd);
         return h.json(200, await h.stand(ed));
       }
 
       const spelerA = h.naam(body.spelerA);
       const spelerB = h.naam(body.spelerB);
-      const legsA = Number(body.legsA);
-      const legsB = Number(body.legsB);
+      const legsA = h.legs(body.legsA);
+      const legsB = h.legs(body.legsB);
       if (!spelerA || !spelerB || spelerA === spelerB) return h.fout(400, 'Ongeldige spelers.');
-      const geldig = (n) => Number.isInteger(n) && n >= 0 && n <= 50;
-      if (!geldig(legsA) || !geldig(legsB) || legsA === legsB) {
+      if (legsA === null || legsB === null || legsA === legsB) {
         return h.fout(400, 'Vul geldige legs in; een gelijkspel kan niet.');
       }
 
       const g = h.gebruiker(request);
+      // Een definitieve uitslag vervangt de live-stand van die wedstrijd.
+      await opslag.verwijder(opslag.TABELLEN.live, ed, wedstrijd);
       await opslag.bewaar(opslag.TABELLEN.uitslagen, {
         partitionKey: ed,
         rowKey: wedstrijd,

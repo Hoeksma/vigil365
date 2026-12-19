@@ -4,6 +4,7 @@
   "start": "2026-12-30T19:00:00+01:00",
   "tijdzone": "Europe/Amsterdam",
   "locatie": "Nog te bepalen",
+  "websiteUrl": "",
   "format": "501 double out · poule: best of 5 legs · knock-out: best of 7 legs",
   "legsOmTeWinnen": 3,
   "legsOmTeWinnenKnockout": 4,
@@ -16,42 +17,50 @@
     {
       "naam": "Michel",
       "bijnaam": "Big Dick Moret",
-      "opkomst": ""
+      "opkomst": "",
+      "foto": ""
     },
     {
       "naam": "Speler 2",
       "bijnaam": "Bullseye",
-      "opkomst": ""
+      "opkomst": "",
+      "foto": ""
     },
     {
       "naam": "Speler 3",
       "bijnaam": "Dubbel Dertig",
-      "opkomst": ""
+      "opkomst": "",
+      "foto": ""
     },
     {
       "naam": "Speler 4",
       "bijnaam": "De Kalibrator",
-      "opkomst": ""
+      "opkomst": "",
+      "foto": ""
     },
     {
       "naam": "Speler 5",
       "bijnaam": "Pijltje",
-      "opkomst": ""
+      "opkomst": "",
+      "foto": ""
     },
     {
       "naam": "Speler 6",
       "bijnaam": "Triple Twenty",
-      "opkomst": ""
+      "opkomst": "",
+      "foto": ""
     },
     {
       "naam": "Speler 7",
       "bijnaam": "Checkout King",
-      "opkomst": ""
+      "opkomst": "",
+      "foto": ""
     },
     {
       "naam": "Speler 8",
       "bijnaam": "De Zeehond",
-      "opkomst": ""
+      "opkomst": "",
+      "foto": ""
     }
   ],
   "erelijst": []

@@ -72,12 +72,40 @@ async function leesJson(request) {
   }
 }
 
-// Huidige stand van een editie: stemmen en uitslagen.
+const WEDSTRIJD_ID = /^[A-Za-z0-9~_-]{1,200}$/;
+
+function wedstrijdId(waarde) {
+  return typeof waarde === 'string' && WEDSTRIJD_ID.test(waarde) ? waarde : null;
+}
+
+function legs(waarde) {
+  const n = Number(waarde);
+  return Number.isInteger(n) && n >= 0 && n <= 50 ? n : null;
+}
+
+function nieuwId() {
+  return Date.now().toString(36).padStart(9, '0') + crypto.randomBytes(4).toString('hex');
+}
+
+function leesJsonVeld(tekst, standaard) {
+  try {
+    return tekst ? JSON.parse(tekst) : standaard;
+  } catch {
+    return standaard;
+  }
+}
+
+// Huidige stand van een editie: alles wat de site nodig heeft in één keer.
 async function stand(ed) {
   const anoniem = String(process.env.STEMMEN_ANONIEM || '').toLowerCase() === 'true';
-  const [stemmen, uitslagen] = await Promise.all([
-    opslag.lijst(opslag.TABELLEN.stemmen, ed),
-    opslag.lijst(opslag.TABELLEN.uitslagen, ed),
+  const T = opslag.TABELLEN;
+  const [stemmen, uitslagen, live, acties, instellingen, voorspellingen] = await Promise.all([
+    opslag.lijst(T.stemmen, ed),
+    opslag.lijst(T.uitslagen, ed),
+    opslag.lijst(T.live, ed),
+    opslag.lijst(T.acties, ed),
+    opslag.haal(T.instellingen, ed, 'toernooi'),
+    opslag.lijst(T.voorspellingen, ed),
   ]);
 
   const tellingen = {};
@@ -85,13 +113,11 @@ async function stand(ed) {
 
   const uit = {};
   for (const u of uitslagen) {
-    uit[u.rowKey] = {
-      spelerA: u.spelerA,
-      spelerB: u.spelerB,
-      legsA: u.legsA,
-      legsB: u.legsB,
-      bijgewerkt: u.bijgewerkt,
-    };
+    uit[u.rowKey] = { spelerA: u.spelerA, spelerB: u.spelerB, legsA: u.legsA, legsB: u.legsB, bijgewerkt: u.bijgewerkt };
+  }
+  const liveUit = {};
+  for (const l of live) {
+    liveUit[l.rowKey] = { spelerA: l.spelerA, spelerB: l.spelerB, legsA: l.legsA, legsB: l.legsB, bijgewerkt: l.bijgewerkt };
   }
 
   return {
@@ -107,7 +133,19 @@ async function stand(ed) {
           .map((s) => ({ kiezer: s.kiezer, speler: s.speler, tijd: s.tijd }))
           .sort((a, b) => String(a.tijd).localeCompare(String(b.tijd))),
     uitslagen: uit,
+    live: liveUit,
+    acties: acties
+      .map((a) => ({ id: a.rowKey, soort: a.soort, speler: a.speler, waarde: a.waarde ?? null, wedstrijd: a.wedstrijd || null, tijd: a.tijd }))
+      .sort((a, b) => a.id.localeCompare(b.id)),
+    instellingen: {
+      afgemeld: leesJsonVeld(instellingen?.afgemeld, []),
+      borden: leesJsonVeld(instellingen?.borden, {}),
+    },
+    voorspellingen: voorspellingen.map((v) => ({ kiezer: v.kiezer, wedstrijd: v.wedstrijd, speler: v.speler })),
   };
 }
 
-module.exports = { json, fout, editie, naam, sleutel, gelijk, gebruiker, isBeheerder, leesJson, stand };
+module.exports = {
+  json, fout, editie, naam, sleutel, gelijk, gebruiker, isBeheerder, leesJson, stand,
+  wedstrijdId, legs, nieuwId,
+};
