@@ -8,6 +8,7 @@
  */
 
 const VERVERS_MS = 30000;
+const DUEL_VERVERS_MS = 10000;
 const LS_KIEZER = 'darts.kiezer';
 const LS_DEMO = 'darts.demo.';
 
@@ -531,9 +532,20 @@ function renderWedstrijd(w, { markeer }) {
   }
   kaart.append(duel);
 
+  const vsKnop = bekend && !u
+    ? h('button', {
+        type: 'button',
+        class: 'vs-knop',
+        title: 'Duel-intro tonen',
+        'aria-label': `Duel-intro ${w.a} tegen ${w.b}`,
+        onclick: () => duelIntro(w),
+      }, 'VS')
+    : null;
+  if (vsKnop && !state.beheerder) kaart.append(vsKnop);
   if (state.beheerder && bekend) {
     kaart.append(
       h('div', { class: 'wedstrijd-acties' },
+        vsKnop,
         u ? h('button', { class: 'knop knop-klein', type: 'button', onclick: () => slaUitslagOp(w, null) }, 'Wissen') : null,
         h('button', {
           class: 'knop knop-klein knop-primair',
@@ -775,6 +787,246 @@ function opkomst(speler, terugNaar) {
   setTimeout(() => { if (scherm.isConnected) confetti(scherm, 60); }, 2300);
 }
 
+/* ---------- Duel / projectie ---------- */
+
+const duelModus = () => location.hash === '#duel';
+
+function wedstrijdLabel(w) {
+  return w.soort === 'poule' ? `Ronde ${w.ronde}` : w.titel;
+}
+
+// Per bord de eerste wedstrijd die nog niet gespeeld is; daarna de wachtrij.
+function huidigeWedstrijden(schema) {
+  const poule = [...schema.poule].sort((x, y) => x.slot - y.slot || x.bord - y.bord);
+  const open = [...poule, ...schema.ko].filter((w) => w.a && w.b && !uitslag(w.id, w.a, w.b));
+  const borden = Math.max(1, Number(state.config.borden) || 1);
+  const nu = [];
+  const bezet = new Set();
+  for (let b = 1; b <= borden; b++) {
+    const w = open.find((x) => x.bord === b && !bezet.has(x.a) && !bezet.has(x.b));
+    if (w) {
+      nu.push(w);
+      bezet.add(w.a);
+      bezet.add(w.b);
+    }
+  }
+  // Borden die vrij zijn maar waarvoor niets meer gepland staat, vullen met de volgende wedstrijd.
+  for (const w of open) {
+    if (nu.length >= borden) break;
+    if (!nu.includes(w) && !bezet.has(w.a) && !bezet.has(w.b)) {
+      nu.push({ ...w, bord: [...Array(borden).keys()].map((i) => i + 1).find((b) => !nu.some((n) => n.bord === b)) });
+      bezet.add(w.a);
+      bezet.add(w.b);
+    }
+  }
+  nu.sort((x, y) => x.bord - y.bord);
+  const straks = open.filter((w) => !nu.some((n) => n.id === w.id)).slice(0, borden * 2);
+  return { nu, straks };
+}
+
+function spelerInfo(naam) {
+  const stand = state.berekend;
+  const i = stand ? stand.lijst.findIndex((r) => r.naam === naam) : -1;
+  const rij = i >= 0 ? stand.lijst[i] : null;
+  return {
+    naam,
+    bijnaam: bijnaam(naam),
+    kleur: kleur(naam),
+    positie: rij && rij.g ? i + 1 : null,
+    rij,
+    stemmen: state.stand.tellingen?.[naam] || 0,
+  };
+}
+
+function duelKant(naam, kant) {
+  const s = spelerInfo(naam);
+  const regels = [];
+  if (s.positie) regels.push(`#${s.positie} · ${s.rij.w}W ${s.rij.v}V`);
+  if (s.stemmen) regels.push(`${s.stemmen} ${s.stemmen === 1 ? 'stem' : 'stemmen'}`);
+  return h('div', { class: `duel-kant duel-${kant}`, style: { '--kleur': s.kleur } },
+    h('span', { class: 'duel-avatar', 'aria-hidden': 'true' }, initialen(s.naam)),
+    s.bijnaam ? h('span', { class: 'duel-bijnaam' }, s.bijnaam) : null,
+    h('span', { class: 'duel-naam' }, s.naam),
+    regels.length ? h('span', { class: 'duel-feit' }, regels.join(' · ')) : null
+  );
+}
+
+function renderKlok() {
+  const el = document.getElementById('duel-klok');
+  if (el && tijdFmt) el.textContent = tijdFmt.format(new Date());
+}
+
+function wisselDuel() {
+  const aan = duelModus();
+  document.body.classList.toggle('duel-modus', aan);
+  $('#duel-scherm').hidden = !aan;
+  if (aan) {
+    state.duelVorige = null; // eerste keer: geen intro's, wel binnenkomst
+    renderDuel(state.schema, state.berekend);
+    window.scrollTo(0, 0);
+  } else if (location.hash.length > 1) {
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }
+}
+
+function renderDuel(schema, stand) {
+  if (!duelModus() || !schema) return;
+  const c = state.config;
+  const { nu, straks } = huidigeWedstrijden(schema);
+  const winnaar = kampioen(schema, stand);
+  const vorige = state.duelVorige;
+  const nieuw = vorige ? nu.filter((w) => !vorige.includes(w.id)) : [];
+  state.duelVorige = nu.map((w) => w.id);
+
+  const knoppen = h('div', { class: 'duel-knoppen' },
+    h('button', { type: 'button', class: 'knop knop-klein', onclick: volledigScherm }, 'Volledig scherm'),
+    h('a', { class: 'knop knop-klein', href: '#schema' }, 'Terug naar de site')
+  );
+  const kop = h('header', { class: 'duel-kop' },
+    h('img', { src: 'favicon.svg', alt: '', width: 44, height: 44 }),
+    h('div', null, h('strong', null, c.naam), h('span', null, `Editie ${c.editie}`)),
+    h('span', { id: 'duel-klok', class: 'duel-klok' }),
+    knoppen
+  );
+
+  let midden;
+  if (winnaar) {
+    midden = h('div', { class: 'duel-kampioen' },
+      h('span', { class: 'beker', 'aria-hidden': 'true' }, '🏆'),
+      h('p', null, `Kampioen ${c.editie}`),
+      bijnaam(winnaar) ? h('strong', null, bijnaam(winnaar)) : null,
+      h('span', null, winnaar)
+    );
+  } else if (!nu.length) {
+    midden = h('div', { class: 'duel-leeg' },
+      h('p', null, schema.kSize && !stand.klaar ? 'Even wachten…' : 'Geen wedstrijden gepland'),
+      h('span', null, 'Zodra de uitslagen binnen zijn, verschijnt hier het volgende duel.')
+    );
+  } else {
+    midden = h('div', { class: 'duel-borden', style: { '--aantal': nu.length } },
+      nu.map((w, i) =>
+        h('section', { class: 'duel-bord' + (vorige === null || nieuw.includes(w) ? ' binnen' : ''), style: { '--i': i } },
+          h('div', { class: 'duel-bord-kop' },
+            h('span', { class: 'bord-nr' }, `Bord ${w.bord}`),
+            h('span', null, `${wedstrijdLabel(w)} · first to ${w.doel}`)
+          ),
+          h('div', { class: 'duel-paar' },
+            duelKant(w.a, 'a'),
+            h('span', { class: 'duel-vs', 'aria-label': 'tegen' }, 'VS'),
+            duelKant(w.b, 'b')
+          )
+        )
+      )
+    );
+  }
+
+  const straksLijst = h('div', { class: 'duel-straks' },
+    h('h3', null, 'Straks aan de beurt'),
+    straks.length
+      ? h('ol', null, straks.map((w) =>
+          h('li', null,
+            h('span', { class: 'straks-meta' }, `Bord ${w.bord}`),
+            h('span', null, h('b', null, bijnaam(w.a) || w.a), ' – ', h('b', null, bijnaam(w.b) || w.b))
+          )))
+      : h('p', { class: 'leeg' }, 'Nog niets gepland')
+  );
+  const top = stand.lijst.slice(0, Math.max(4, schema.kSize || 4));
+  const standLijst = h('div', { class: 'duel-stand' },
+    h('h3', null, 'Stand'),
+    h('ol', null, top.map((r, i) =>
+      h('li', { class: schema.kSize && i < schema.kSize ? 'door' : '' },
+        h('span', { class: 'pos' }, i + 1),
+        h('span', { class: 'nm' }, bijnaam(r.naam) || r.naam),
+        h('span', { class: 'pt' }, `${r.pnt} pnt`)
+      )))
+  );
+
+  $('#duel-scherm').replaceChildren(kop, midden, h('footer', { class: 'duel-voet' }, straksLijst, standLijst));
+  renderKlok();
+
+  // Nieuwe wedstrijd op een bord: grote intro, één voor één.
+  for (const w of nieuw) duelIntro(w, { automatisch: true });
+}
+
+function volledigScherm() {
+  const el = document.documentElement;
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (el.requestFullscreen) el.requestFullscreen().catch(() => toast('Volledig scherm is hier niet beschikbaar.', true));
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    else toast('Volledig scherm is hier niet beschikbaar.', true);
+  } catch {
+    toast('Volledig scherm is hier niet beschikbaar.', true);
+  }
+}
+
+// Grote duel-intro: beide spelers vliegen binnen, VS knalt ertussen.
+const introRij = [];
+function duelIntro(w, { automatisch = false } = {}) {
+  introRij.push({ w, automatisch });
+  if (introRij.length === 1) volgendeIntro();
+}
+
+function volgendeIntro() {
+  const item = introRij[0];
+  if (!item) return;
+  const { w, automatisch } = item;
+  const a = spelerInfo(w.a);
+  const b = spelerInfo(w.b);
+  const terug = document.activeElement;
+
+  const kant = (s, k) => h('div', { class: `intro-kant intro-${k}`, style: { '--kleur': s.kleur } },
+    h('span', { class: 'intro-avatar', 'aria-hidden': 'true' }, initialen(s.naam)),
+    h('span', { class: 'intro-bijnaam' }, s.bijnaam || s.naam),
+    s.bijnaam ? h('span', { class: 'intro-naam' }, s.naam) : null,
+    s.positie ? h('span', { class: 'intro-feit' }, `#${s.positie} in de stand · ${s.rij.w} gewonnen`) : null
+  );
+  const sluitKnop = h('button', { type: 'button', class: 'knop opkomst-sluit' }, 'Sluiten');
+  const scherm = h('div', {
+    class: 'duel-intro' + (minderBeweging() ? ' stil' : ''),
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': `${w.a} tegen ${w.b}`,
+    style: { '--kleur-a': a.kleur, '--kleur-b': b.kleur },
+  },
+    h('div', { class: 'intro-vlak intro-vlak-a' }),
+    h('div', { class: 'intro-vlak intro-vlak-b' }),
+    h('p', { class: 'intro-kop' }, `Bord ${w.bord} · ${wedstrijdLabel(w)}`),
+    kant(a, 'a'),
+    h('div', { class: 'intro-vs' }, 'VS'),
+    kant(b, 'b'),
+    h('p', { class: 'intro-voet' }, `First to ${w.doel} legs · game on!`),
+    sluitKnop
+  );
+
+  let klaar = false;
+  const sluit = () => {
+    if (klaar) return;
+    klaar = true;
+    clearTimeout(timer);
+    document.removeEventListener('keydown', toets);
+    scherm.classList.add('weg');
+    setTimeout(() => {
+      scherm.remove();
+      introRij.shift();
+      if (!introRij.length) terug?.focus?.({ preventScroll: true });
+      volgendeIntro();
+    }, minderBeweging() ? 0 : 300);
+  };
+  const toets = (e) => {
+    if (e.key === 'Escape') sluit();
+    if (e.key === 'Tab') { e.preventDefault(); sluitKnop.focus(); }
+  };
+  sluitKnop.addEventListener('click', sluit);
+  scherm.addEventListener('click', (e) => { if (e.target !== sluitKnop) sluit(); });
+  document.addEventListener('keydown', toets);
+  const timer = automatisch ? setTimeout(sluit, 7000) : null;
+
+  document.body.append(scherm);
+  sluitKnop.focus({ preventScroll: true });
+  setTimeout(() => { if (scherm.isConnected) confetti(scherm, 40); }, 1300);
+}
+
 function renderSpelers() {
   const c = state.config;
   $('#spelers-lijst').replaceChildren(
@@ -838,6 +1090,7 @@ function renderAlles() {
   renderSchema(schema);
   renderStand(schema, stand);
   renderAccount();
+  renderDuel(schema, stand);
 }
 
 /* ---------- Start ---------- */
@@ -865,12 +1118,21 @@ async function start() {
   await laadGebruiker();
   await laadStand();
 
-  setInterval(renderAftellen, 1000);
   setInterval(() => {
+    renderAftellen();
+    renderKlok();
+  }, 1000);
+  let tik = 0;
+  setInterval(() => {
+    tik++;
+    // Het duelscherm ververst elke 10 seconden, de gewone site elke 30.
+    if (!duelModus() && tik % (VERVERS_MS / DUEL_VERVERS_MS)) return;
     // Niet verversen terwijl de beheerder een uitslag aan het invullen is.
     const bezigMetInvoer = document.querySelector('.score-invoer[data-gewijzigd]');
     if (document.visibilityState === 'visible' && state.apiOk && !bezigMetInvoer) laadStand();
-  }, VERVERS_MS);
+  }, DUEL_VERVERS_MS);
+  window.addEventListener('hashchange', wisselDuel);
+  wisselDuel();
 }
 
 start();

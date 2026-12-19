@@ -8,6 +8,10 @@ Website voor het jaarlijkse dartstoernooi van de vriendengroep, gemaakt voor
 - **Speelschema**: iedereen speelt één keer tegen iedereen, verdeeld over de borden met
   geschatte tijden. Daarna halve finales en finale (of alleen een finale).
   Filter op een speler om alleen diens wedstrijden te zien.
+- **Duelscherm voor de beamer** (`/#duel`): per bord groot wie er nu tegen wie gooit, wie straks
+  aan de beurt is en de stand. Ververst elke 10 seconden; zodra de beheerder een uitslag invoert,
+  verschijnt op dat bord het volgende duel met een grote "VS"-intro. Met de VS-knop in het
+  speelschema start je die intro ook zelf.
 - **Stand** van de poule, live bijgewerkt (de pagina ververst elke 30 seconden).
 - **Beheer**: een beheerder logt in en vult na elke wedstrijd de legs in.
 - **Opkomst** per speler: tik op een speler en de dartnaam knalt in beeld met spotlights,
